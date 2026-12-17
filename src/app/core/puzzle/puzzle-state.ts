@@ -1,29 +1,25 @@
-export const ISLANDS = [
-  { id: 'west', label: 'West', x: -2.6, z: 0.8 },
-  { id: 'center', label: 'Center', x: 0, z: 0 },
-  { id: 'east', label: 'East', x: 2.6, z: -0.8 },
-] as const;
+import { ISLANDS, LEVELS, type IslandId, type LocationId } from './levels';
 
-export const EXIT = { id: 'exit', label: 'Exit', x: 5.2, z: -1.6 } as const;
-export const LOCATIONS = [...ISLANDS, EXIT] as const;
+export { EXIT, ISLANDS, LOCATIONS } from './levels';
+export type { IslandId, LocationId } from './levels';
 
-export type IslandId = (typeof ISLANDS)[number]['id'];
-export type LocationId = (typeof LOCATIONS)[number]['id'];
 export type PuzzleAction = 'start' | 'left' | 'right' | 'interact' | 'reset';
 
 export interface PuzzleState {
+  readonly levelIndex: number;
   readonly phase: 'ready' | 'playing' | 'complete';
   readonly position: LocationId;
   readonly activated: readonly IslandId[];
   readonly message: string;
 }
 
-export function initialPuzzle(): PuzzleState {
+export function initialPuzzle(levelIndex = 0): PuzzleState {
   return {
+    levelIndex,
     phase: 'ready',
     position: 'west',
     activated: [],
-    message: 'Start Rhythm Bridge to begin.',
+    message: 'Start ' + LEVELS[levelIndex].title + ' to begin.',
   };
 }
 
@@ -40,14 +36,15 @@ export function transition(
   state: PuzzleState,
   action: PuzzleAction,
 ): PuzzleState {
+  const level = LEVELS[state.levelIndex];
   if (action === 'reset') {
-    return initialPuzzle();
+    return initialPuzzle(state.levelIndex);
   }
   if (action === 'start' && state.phase !== 'playing') {
     return {
-      ...initialPuzzle(),
+      ...initialPuzzle(state.levelIndex),
       phase: 'playing',
-      message: 'Activate the crystal on each island.',
+      message: 'Activate the crystal on each ' + level.place + '.',
     };
   }
   if (state.phase !== 'playing' || action === 'start') {
@@ -57,25 +54,35 @@ export function transition(
   if (action === 'interact') {
     if (state.position === 'exit') {
       return allCrystalsActive(state)
-        ? { ...state, phase: 'complete', message: 'Rhythm Bridge complete!' }
+        ? {
+            ...state,
+            phase: 'complete',
+            message: level.title + ' complete!',
+          }
         : { ...state, message: 'Activate all three crystals first.' };
     }
-    const current = ISLANDS.find((island) => island.id === state.position)!;
-    if (state.activated.includes(current.id)) {
+    const current = level.locations.find((item) => item.id === state.position)!;
+    if (state.activated.includes(state.position)) {
       return { ...state, message: 'This crystal is already active.' };
     }
-    const next = {
+    const next: PuzzleState = {
       ...state,
-      activated: [...state.activated, current.id],
+      activated: [...state.activated, state.position],
       message: current.label + ' crystal activated.',
     };
     return allCrystalsActive(next)
-      ? { ...next, message: 'All crystals active. The exit bridge is open.' }
+      ? {
+          ...next,
+          message:
+            level.setting === 'bridge'
+              ? 'All crystals active. The exit bridge is open.'
+              : 'All crystals active. The forest gate is open.',
+        }
       : next;
   }
 
-  const index = LOCATIONS.findIndex((item) => item.id === state.position);
-  const destination = LOCATIONS[index + (action === 'left' ? -1 : 1)];
+  const index = level.locations.findIndex((item) => item.id === state.position);
+  const destination = level.locations[index + (action === 'left' ? -1 : 1)];
   if (!destination) {
     return { ...state, message: 'Boundary reached. Choose another direction.' };
   }
@@ -88,6 +95,8 @@ export function transition(
     message:
       destination.id === 'exit'
         ? 'Exit reached. Enter the portal to complete the level.'
-        : 'Moved to the ' + destination.label.toLowerCase() + ' island.',
+        : 'Moved to the ' +
+          destination.label.toLowerCase() +
+          (level.place === 'island' ? ' island.' : '.'),
   };
 }

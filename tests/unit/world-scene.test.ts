@@ -9,6 +9,7 @@ import {
   initialPuzzle,
   transition,
 } from '../../src/app/core/puzzle/puzzle-state';
+import { LEVELS } from '../../src/app/core/puzzle/levels';
 import { WorldScene } from '../../src/app/core/world/world-scene';
 
 describe('world scene', () => {
@@ -66,6 +67,30 @@ describe('world scene', () => {
     world.applyPuzzle(initialPuzzle());
     expect(bridge.visible).toBe(false);
     world.dispose();
+  });
+
+  it('builds forest scenery, animates foliage and opens the gate', () => {
+    const world = new WorldScene(LEVELS[1]);
+    const canopy = world.scene.getObjectByName('forest-canopy')!;
+    const gate = world.scene.getObjectByName('forest-gate')!;
+    expect(canopy.children).toHaveLength(12);
+    expect(gate.visible).toBe(true);
+    world.apply({ lift: 0.2, light: 1 });
+    expect(canopy.rotation.z).toBeCloseTo(0.005);
+    world.apply({ lift: 0, light: 1 });
+    expect(canopy.rotation.z).toBe(0);
+    let state = transition(initialPuzzle(1), 'start');
+    state = transition(state, 'interact');
+    state = transition(state, 'right');
+    state = transition(state, 'interact');
+    state = transition(state, 'right');
+    state = transition(state, 'interact');
+    world.applyPuzzle(state);
+    expect(gate.visible).toBe(false);
+    world.applyPuzzle(initialPuzzle(1));
+    expect(gate.visible).toBe(true);
+    world.dispose();
+    expect(world.scene.children).toHaveLength(0);
   });
 
   it('disposes every shared geometry and material exactly once', () => {

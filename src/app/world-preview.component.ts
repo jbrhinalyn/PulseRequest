@@ -15,12 +15,14 @@ import type { SignalState } from './core/signals/signal-engine';
 import { puzzleActionForKey } from './core/puzzle/puzzle-input';
 import {
   allCrystalsActive,
-  initialPuzzle,
-  ISLANDS,
-  LOCATIONS,
-  transition,
   type PuzzleAction,
 } from './core/puzzle/puzzle-state';
+import {
+  initialAdventure,
+  play,
+  selectLevel,
+} from './core/puzzle/adventure-state';
+import { LEVELS } from './core/puzzle/levels';
 import { FrameLoop } from './core/world/frame-loop';
 import {
   advanceMotion,
@@ -34,14 +36,26 @@ import { WorldScene } from './core/world/world-scene';
   standalone: true,
   template: `
     <section class="world-preview" aria-labelledby="world-preview-title">
-      <p class="eyebrow">LEVEL 01</p>
-      <h2 id="world-preview-title">Rhythm Bridge</h2>
-      <p>Restore three crystals, cross the bridge and enter the portal.</p>
+      <nav class="puzzle-actions" aria-label="Adventure levels">
+        @for (item of levels; track item.id; let i = $index) {
+          <button
+            type="button"
+            [disabled]="i > adventure().unlocked"
+            [attr.aria-pressed]="puzzle().levelIndex === i"
+            (click)="chooseLevel(i)"
+          >
+            {{ item.title }}
+          </button>
+        }
+      </nav>
+      <p class="eyebrow">LEVEL {{ level().number }}</p>
+      <h2 id="world-preview-title">{{ level().title }}</h2>
+      <p>{{ level().description }}</p>
       <div class="world-viewport" #viewport>
         <canvas #canvas aria-hidden="true" [hidden]="!available()"></canvas>
         @if (!available()) {
           <div class="world-static" data-testid="world-static">
-            <p>Three crystal islands lead to an exit portal.</p>
+            <p>{{ level().fallback }}</p>
             <p>Static preview · No graphics acceleration required.</p>
           </div>
         }
@@ -76,22 +90,28 @@ import { WorldScene } from './core/world/world-scene';
             {{ puzzle().phase === 'complete' ? 'Replay level' : 'Start level' }}
           </button>
         }
+        @if (puzzle().phase === 'complete' && canContinue()) {
+          <button
+            type="button"
+            (click)="chooseLevel(puzzle().levelIndex + 1); puzzleControls.focus()"
+          >
+            Next level
+          </button>
+        }
         <p data-testid="level-phase">Level: {{ puzzle().phase }}</p>
         <p data-testid="puzzle-position">Location: {{ location() }}</p>
         <p data-testid="puzzle-progress">
-          Crystals: {{ puzzle().activated.length }} / {{ islands.length }}
+          Crystals: {{ puzzle().activated.length }} / {{ islands().length }}
         </p>
         <p data-testid="portal-status">
           Exit portal:
           {{ portalOpen() ? 'Open' : 'Locked' }}
         </p>
         <ul class="puzzle-islands">
-          @for (island of islands; track island.id) {
+          @for (island of islands(); track island.id) {
             <li>
               {{ island.label }}:
-              {{
-                puzzle().activated.includes(island.id) ? 'Active' : 'Inactive'
-              }}
+              {{ island.active ? 'Active' : 'Inactive' }}
               @if (puzzle().position === island.id) {
                 (Current location)
               }
@@ -135,13 +155,28 @@ export class WorldPreviewComponent implements AfterViewInit {
     viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
   private readonly viewport =
     viewChild.required<ElementRef<HTMLDivElement>>('viewport');
-  protected readonly islands = ISLANDS;
-  protected readonly puzzle = signal(initialPuzzle());
+  protected readonly levels = LEVELS;
+  protected readonly adventure = signal(initialAdventure());
+  protected readonly puzzle = computed(() => this.adventure().puzzle);
+  protected readonly level = computed(() => LEVELS[this.puzzle().levelIndex]);
+  protected readonly islands = computed(() =>
+    this.level()
+      .locations.filter((item) => item.id !== 'exit')
+      .map((item) => ({
+        ...item,
+        active: this.puzzle().activated.some((id) => id === item.id),
+      })),
+  );
+  protected readonly canContinue = computed(
+    () => this.puzzle().levelIndex + 1 <= this.adventure().unlocked,
+  );
   protected readonly portalOpen = computed(() =>
     allCrystalsActive(this.puzzle()),
   );
   protected readonly location = computed(
-    () => LOCATIONS.find((item) => item.id === this.puzzle().position)?.label,
+    () =>
+      this.level().locations.find((item) => item.id === this.puzzle().position)
+        ?.label,
   );
   protected readonly available = signal(false);
   protected readonly staticRequested = signal(false);
@@ -163,17 +198,34 @@ export class WorldPreviewComponent implements AfterViewInit {
     inject(DestroyRef).onDestroy(() => this.cleanup());
     effect(() => {
       const state = this.state();
+      const level = this.level();
       const puzzle = this.puzzle();
       const reduced = this.systemReduced() || this.staticRequested();
       if (this.available()) {
-        this.world?.applyPuzzle(puzzle);
-        this.update(state, reduced);
+        if (this.world?.level !== level) {
+          try {
+            this.world?.dispose();
+            this.world = new WorldScene(level);
+            this.motion = NEUTRAL_MOTION;
+            this.onResize();
+          } catch {
+            this.fail();
+          }
+        }
+        if (this.available()) {
+          this.world?.applyPuzzle(puzzle);
+          this.update(state, reduced);
+        }
       }
     });
   }
 
   protected act(action: PuzzleAction): void {
-    this.puzzle.update((state) => transition(state, action));
+    this.adventure.update((state) => play(state, action));
+  }
+
+  protected chooseLevel(index: number): void {
+    this.adventure.update((state) => selectLevel(state, index));
   }
 
   protected onPuzzleKey(event: KeyboardEvent): void {
@@ -209,7 +261,7 @@ export class WorldPreviewComponent implements AfterViewInit {
     canvas.addEventListener('webglcontextlost', this.onContextLost);
 
     try {
-      this.world = new WorldScene();
+      this.world = new WorldScene(this.level());
       this.renderer = new WebGLRenderer({ canvas, antialias: true });
       this.available.set(true);
       this.observer = new ResizeObserver(this.onResize);

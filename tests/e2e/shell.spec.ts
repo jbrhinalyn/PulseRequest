@@ -246,3 +246,95 @@ test('plays Rhythm Bridge through the portal and replays in static 3D', async ()
     await app.close();
   }
 });
+
+test('unlocks Living Forest and preserves replay in graphics fallback', async () => {
+  const app = await electron.launch({
+    executablePath: electronExecutable,
+    args: ['--disable-webgl', '.'],
+  });
+  try {
+    const page = await app.firstWindow();
+    await expect(page.getByTestId('world-static')).toBeVisible();
+    const forest = page.getByRole('button', { name: 'Living Forest' });
+    const right = page.getByRole('button', { name: 'Move right' });
+    const activate = page.getByRole('button', { name: 'Activate crystal' });
+    const phase = page.getByTestId('level-phase');
+    const position = page.getByTestId('puzzle-position');
+    const portal = page.getByTestId('portal-status');
+    await expect(forest).toBeDisabled();
+    await page.getByRole('button', { name: 'Start level' }).click();
+    for (let i = 0; i < 3; i++) {
+      await activate.click();
+      await right.click();
+    }
+    await expect(forest).toBeDisabled();
+    await page.getByRole('button', { name: 'Enter portal' }).click();
+    await expect(forest).toBeEnabled();
+    await page.getByRole('button', { name: 'Next level' }).click();
+    const heading = page.getByRole('heading', { name: 'Living Forest' });
+    await expect(heading).toBeVisible();
+    await expect(phase).toHaveText('Level: ready');
+    await expect(position).toHaveText('Location: Fern Grove');
+    await expect(portal).toHaveText('Exit portal: Locked');
+    await page.getByRole('button', { name: 'Start level' }).click();
+    for (let i = 0; i < 3; i++) {
+      await activate.click();
+      await right.click();
+    }
+    await page.getByRole('button', { name: 'Enter portal' }).click();
+    await expect(page.getByTestId('puzzle-status')).toHaveText(
+      'Living Forest complete!',
+    );
+    await page.getByRole('button', { name: 'Replay level' }).click();
+    await expect(position).toHaveText('Location: Fern Grove');
+    await expect(portal).toHaveText('Exit portal: Locked');
+    await page.getByRole('button', { name: 'Rhythm Bridge' }).click();
+    await expect(phase).toHaveText('Level: ready');
+    await expect(position).toHaveText('Location: West');
+    await expect(forest).toBeEnabled();
+    console.log('PQ06_ADVENTURE_FALLBACK=PASS');
+  } finally {
+    await app.close();
+  }
+});
+
+test('switches between procedural worlds in static 3D', async () => {
+  const app = await electron.launch({
+    executablePath: electronExecutable,
+    args: ['--use-gl=angle', '--use-angle=swiftshader', '.'],
+  });
+  try {
+    const page = await app.firstWindow();
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const status = page.getByTestId('world-status');
+    await expect(status).toHaveText('3D preview · Static mode');
+    const canvas = page.locator('.world-viewport canvas');
+    const right = page.getByRole('button', { name: 'Move right' });
+    const activate = page.getByRole('button', { name: 'Activate crystal' });
+    await page.getByRole('button', { name: 'Start level' }).click();
+    for (let i = 0; i < 3; i++) {
+      await activate.click();
+      await right.click();
+    }
+    await page.getByRole('button', { name: 'Enter portal' }).click();
+    const bridge = await canvas.screenshot();
+    await page.getByRole('button', { name: 'Next level' }).click();
+    await expect(status).toHaveText('3D preview · Static mode');
+    await expect
+      .poll(async () => !(await canvas.screenshot()).equals(bridge))
+      .toBe(true);
+    await page.getByRole('button', { name: 'Start level' }).click();
+    for (let i = 0; i < 3; i++) {
+      await activate.click();
+      await right.click();
+    }
+    await page.getByRole('button', { name: 'Enter portal' }).click();
+    await expect(page.getByTestId('level-phase')).toHaveText('Level: complete');
+    await page.getByRole('button', { name: 'Rhythm Bridge' }).click();
+    await expect(status).toHaveText('3D preview · Static mode');
+    await expect(canvas).toBeVisible();
+    console.log('PQ06_FOREST_3D=PASS');
+  } finally {
+    await app.close();
+  }
+});
