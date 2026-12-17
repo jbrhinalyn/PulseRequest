@@ -76,7 +76,9 @@ import { WorldScene } from './core/world/world-scene';
           @for (island of islands; track island.id) {
             <li>
               {{ island.label }}:
-              {{ puzzle().activated.includes(island.id) ? 'Active' : 'Inactive' }}
+              {{
+                puzzle().activated.includes(island.id) ? 'Active' : 'Inactive'
+              }}
               @if (puzzle().position === island.id) {
                 (Current location)
               }
