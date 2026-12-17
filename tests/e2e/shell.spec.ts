@@ -101,3 +101,46 @@ test('world preview respects static and reduced-motion modes', async () => {
     await app.close();
   }
 });
+
+test('renders the 3D scene with an explicit software graphics driver', async () => {
+  // Test-only driver for trusted local assets on GPU-less CI runners.
+  const app = await electron.launch({
+    executablePath: electronExecutable,
+    args: ['--use-gl=angle', '--use-angle=swiftshader', '.'],
+  });
+  try {
+    const page = await app.firstWindow();
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    const status = page.getByTestId('world-status');
+    await expect(status).toHaveText('3D preview · Simulation active');
+    const canvas = page.locator('.world-viewport canvas');
+    await expect(canvas).toBeVisible();
+    expect(
+      await canvas.evaluate((element: HTMLCanvasElement) => {
+        const gl = element.getContext('webgl2');
+        return (
+          gl !== null &&
+          !gl.isContextLost() &&
+          gl.drawingBufferWidth > 0 &&
+          gl.drawingBufferHeight > 0
+        );
+      }),
+    ).toBe(true);
+
+    const toggle = page.getByRole('button', { name: 'Static preview' });
+    await toggle.click();
+    await expect(status).toHaveText('3D preview · Static mode');
+    const still = await canvas.screenshot();
+    await toggle.click();
+    await expect(status).toHaveText('3D preview · Simulation active');
+    await expect
+      .poll(async () => !(await canvas.screenshot()).equals(still))
+      .toBe(true);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect(status).toHaveText('3D preview · Static mode');
+    await expect(canvas).toBeVisible();
+    console.log('PQ03_WEBGL_RENDERING=PASS (software driver)');
+  } finally {
+    await app.close();
+  }
+});
