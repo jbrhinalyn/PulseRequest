@@ -80,7 +80,10 @@ import { WorldScene } from './core/world/world-scene';
         #puzzleControls
         (keydown)="onPuzzleKey($event)"
       >
-        <h3 id="puzzle-title">Crystal puzzle</h3>
+        <h3 id="puzzle-title">{{ puzzleTitle() }}</h3>
+        @if (level().clue) {
+          <p data-testid="rune-clue">{{ level().clue }}</p>
+        }
         <p id="puzzle-help">
           Focus this area and use Left/Right arrows or A/D to move, and E to
           interact. The buttons perform the same actions.
@@ -97,9 +100,7 @@ import { WorldScene } from './core/world/world-scene';
         }
         <p data-testid="level-phase">Level: {{ puzzle().phase }}</p>
         <p data-testid="puzzle-position">Location: {{ location() }}</p>
-        <p data-testid="puzzle-progress">
-          Crystals: {{ puzzle().activated.length }} / {{ islands().length }}
-        </p>
+        <p data-testid="puzzle-progress">{{ progressText() }}</p>
         <p data-testid="portal-status">
           Exit portal:
           {{ portalOpen() ? 'Open' : 'Locked' }}
@@ -135,9 +136,7 @@ import { WorldScene } from './core/world/world-scene';
             (click)="act('interact')"
             [disabled]="puzzle().phase !== 'playing'"
           >
-            {{
-              puzzle().position === 'exit' ? 'Enter portal' : 'Activate crystal'
-            }}
+            {{ interactionLabel() }}
           </button>
           <button type="button" (click)="act('reset')">Reset puzzle</button>
         </div>
@@ -155,6 +154,20 @@ export class WorldPreviewComponent implements AfterViewInit {
   protected readonly adventure = signal(initialAdventure());
   protected readonly puzzle = computed(() => this.adventure().puzzle);
   protected readonly level = computed(() => LEVELS[this.puzzle().levelIndex]);
+  protected readonly puzzleTitle = computed(() =>
+    this.level().sequence ? 'Rune puzzle' : 'Crystal puzzle',
+  );
+  protected readonly progressText = computed(() => {
+    const label = this.level().sequence ? 'Runes' : 'Crystals';
+    const count = this.puzzle().activated.length;
+    return label + ': ' + count + ' / ' + this.islands().length;
+  });
+  protected readonly interactionLabel = computed(() => {
+    if (this.puzzle().position === 'exit') {
+      return 'Enter portal';
+    }
+    return this.level().sequence ? 'Activate rune' : 'Activate crystal';
+  });
   protected readonly islands = computed(() =>
     this.level()
       .locations.filter((item) => item.id !== 'exit')

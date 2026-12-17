@@ -49,12 +49,23 @@ describe('adventure progression', () => {
     const forest = selectLevel(finish(), 1);
     const complete = finish(forest);
     expect(complete.puzzle.message).toBe('Living Forest complete!');
-    expect(complete.unlocked).toBe(1);
+    expect(complete.unlocked).toBe(2);
     expect(play(complete, 'start').puzzle.levelIndex).toBe(1);
-    expect(play(complete, 'reset').unlocked).toBe(1);
+    expect(play(complete, 'reset').unlocked).toBe(2);
     const bridge = selectLevel(complete, 0);
     expect(bridge.puzzle.activated).toEqual([]);
-    expect(bridge.unlocked).toBe(1);
+    expect(bridge.unlocked).toBe(2);
     expect(selectLevel(bridge, 1).puzzle.phase).toBe('ready');
+  });
+
+  it('unlocks the temple only after completing the forest portal', () => {
+    const forest = selectLevel(finish(), 1);
+    const atExit = actions.slice(0, -1).reduce(play, forest);
+    expect(selectLevel(atExit, 2)).toBe(atExit);
+    const completed = play(atExit, 'interact');
+    const temple = selectLevel(completed, 2);
+    expect(temple.puzzle.levelIndex).toBe(2);
+    expect(temple.puzzle.phase).toBe('ready');
+    expect(temple.puzzle.activated).toEqual([]);
   });
 });

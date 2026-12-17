@@ -23,8 +23,10 @@ export interface LevelDefinition {
   readonly title: string;
   readonly description: string;
   readonly fallback: string;
-  readonly setting: 'bridge' | 'forest';
-  readonly place: 'island' | 'grove';
+  readonly setting: 'bridge' | 'forest' | 'temple';
+  readonly place: 'island' | 'grove' | 'chamber';
+  readonly sequence?: readonly IslandId[];
+  readonly clue?: string;
   readonly locations: readonly LevelLocation[];
 }
 
@@ -53,6 +55,23 @@ export const LEVELS: readonly LevelDefinition[] = [
       { id: 'west', label: 'Fern Grove', x: -2.6, z: 0.8 },
       { id: 'center', label: 'Willow Grove', x: 0, z: -0.9 },
       { id: 'east', label: 'Moon Grove', x: 2.6, z: 0.5 },
+      { id: 'exit', label: 'Exit', x: 5.2, z: -1.6 },
+    ],
+  },
+  {
+    id: 'forgotten-temple',
+    number: '03',
+    title: 'Forgotten Temple',
+    description: 'Solve the rune sequence and unlock the temple portal.',
+    fallback: 'Three rune chambers surround a sealed stone doorway.',
+    setting: 'temple',
+    place: 'chamber',
+    sequence: ['center', 'west', 'east'],
+    clue: 'Activate the shapes from fewest to most sides: 3, 4, 6.',
+    locations: [
+      { id: 'west', label: 'Square Chamber', x: -2.6, z: 0.8 },
+      { id: 'center', label: 'Triangle Chamber', x: 0, z: -0.8 },
+      { id: 'east', label: 'Hexagon Chamber', x: 2.6, z: 0.8 },
       { id: 'exit', label: 'Exit', x: 5.2, z: -1.6 },
     ],
   },

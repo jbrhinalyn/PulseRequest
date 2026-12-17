@@ -32,6 +32,10 @@ The same pure puzzle state now tracks ready, playing and complete phases. Start 
 
 Shared level definitions provide titles, locations and environment settings. The pure adventure reducer wraps the existing puzzle reducer and unlocks the next level only after portal completion. Switching to an unlocked level initializes fresh puzzle state; replay/reset never removes unlocks. Unlocks are in memory only. Both levels use adjacent movement, three unique crystal objectives and explicit portal interaction. The forest uses distinct grove locations, a procedural canopy, ground paths and a crystal-gated exit. Existing bounded motion adds subtle foliage movement and lighting; neither availability nor values of synthetic signals affect progression. The preview replaces and disposes the previous scene while retaining its single renderer, resize observer and animation loop. Static mode and text-based controls continue across level changes.
 
+## Forgotten Temple (PQ-07)
+
+An optional ordered sequence in the shared level definition adds rune puzzles without changing the earlier unordered crystal objectives. The temple clue specifies increasing side counts (triangle, square, hexagon), independent of location order. An incorrect interaction clears only the incomplete rune sequence, retaining the current position and all adventure unlocks; a solved sequence remains open until replay or reset. The renderer uses distinct procedural rune shapes, stone columns, a lintel and a gated portal. Existing bounded synthetic motion controls illumination, not puzzle state. The same keyboard and native button actions, accessible clue, objective feedback and text fallback apply. No new dependencies, timing, device permissions or persistence are introduced.
+
 ## Build and verification
 
 GitHub Actions runs lint, unit tests, production build and an Electron smoke test on Ubuntu. CI installs dependencies using npm ci and the committed package-lock.json, checks formatting without rewriting source, and explicitly installs and verifies Electron before the desktop smoke test. No release packaging or deployment occurs in this milestone.
