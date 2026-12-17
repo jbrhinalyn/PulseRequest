@@ -28,6 +28,10 @@ The world preview owns an in-memory Angular signal for puzzle state. Focused key
 
 The same pure puzzle state now tracks ready, playing and complete phases. Start initializes the west island, adjacent movement and crystal activation remain unchanged, and all three unique activations unlock the final bridge to a fourth location (exit). Explicit interaction at that portal completes the level; replay or reset clears all progress. The renderer uses the shared location coordinates, procedural planks, a portal ring and crystal materials. Bridge emissive intensity follows the existing bounded synthetic animation channel; the final bridge visibility and portal state depend only on crystal activation, not signal values. Neutral motion preserves a static bridge, and text status and native controls remain fully playable without graphics. No new dependencies, storage, timing requirement or device access.
 
+## Living Forest (PQ-06)
+
+Shared level definitions provide titles, locations and environment settings. The pure adventure reducer wraps the existing puzzle reducer and unlocks the next level only after portal completion. Switching to an unlocked level initializes fresh puzzle state; replay/reset never removes unlocks. Unlocks are in memory only. Both levels use adjacent movement, three unique crystal objectives and explicit portal interaction. The forest uses distinct grove locations, a procedural canopy, ground paths and a crystal-gated exit. Existing bounded motion adds subtle foliage movement and lighting; neither availability nor values of synthetic signals affect progression. The preview replaces and disposes the previous scene while retaining its single renderer, resize observer and animation loop. Static mode and text-based controls continue across level changes.
+
 ## Build and verification
 
 GitHub Actions runs lint, unit tests, production build and an Electron smoke test on Ubuntu. CI installs dependencies using npm ci and the committed package-lock.json, checks formatting without rewriting source, and explicitly installs and verifies Electron before the desktop smoke test. No release packaging or deployment occurs in this milestone.

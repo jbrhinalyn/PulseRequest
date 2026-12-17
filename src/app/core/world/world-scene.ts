@@ -18,13 +18,11 @@ import {
 } from 'three';
 import {
   allCrystalsActive,
-  EXIT,
   initialPuzzle,
-  ISLANDS,
-  LOCATIONS,
   type IslandId,
   type PuzzleState,
 } from '../puzzle/puzzle-state';
+import { LEVELS, type LevelDefinition } from '../puzzle/levels';
 import type { WorldMotion } from './world-motion';
 
 /** The preview owns all of its geometry and materials; no assets are loaded. */
@@ -45,19 +43,23 @@ export class WorldScene {
   private readonly bridgeMaterial: MeshStandardMaterial;
   private readonly exitBridge = new Group();
   private readonly portalMaterial: MeshStandardMaterial;
+  private readonly canopy = new Group();
+  private readonly gate = new Group();
   private disposed = false;
 
-  constructor() {
-    this.scene.background = new Color(0x081b2c);
-    this.scene.fog = new Fog(0x081b2c, 15, 34);
+  constructor(readonly level: LevelDefinition = LEVELS[0]) {
+    const forest = level.setting === 'forest';
+    const sky = forest ? 0x102c24 : 0x081b2c;
+    this.scene.background = new Color(sky);
+    this.scene.fog = new Fog(sky, 15, 34);
     this.camera.position.set(8, 7, 13);
     this.camera.lookAt(1.3, 0.8, -0.4);
     const key = new DirectionalLight(0xffe4ae, 2);
     key.position.set(4, 8, 5);
     this.scene.add(this.light, key, this.floating);
 
-    const stone = this.material(0x365968);
-    const grass = this.material(0x28766e);
+    const stone = this.material(forest ? 0x294b32 : 0x365968);
+    const grass = this.material(forest ? 0x547747 : 0x28766e);
     this.inactiveCrystal = this.material(0x8edfd7);
     this.activeCrystal = this.material(0xffd78a);
     this.activeCrystal.emissive.setHex(0x553000);
@@ -68,12 +70,15 @@ export class WorldScene {
     this.player.name = 'puzzle-player';
     this.scene.add(this.player);
     const ground = new Mesh(this.geometry(new BoxGeometry(14, 0.3, 14)), stone);
-    ground.position.y = -2.2;
+    ground.position.y = forest ? -0.4 : -2.2;
     this.scene.add(ground);
 
     const platform = this.geometry(new CylinderGeometry(1.05, 0.85, 0.5, 6));
     const gem = this.geometry(new IcosahedronGeometry(0.48, 0));
-    for (const { id, x, z } of ISLANDS) {
+    for (const { id, x, z } of level.locations) {
+      if (id === 'exit') {
+        continue;
+      }
       const island = new Mesh(platform, grass);
       island.position.set(x, 0, z);
       this.scene.add(island);
@@ -85,15 +90,16 @@ export class WorldScene {
     }
     const exit = new Mesh(platform, grass);
     exit.name = 'exit-platform';
-    exit.position.set(EXIT.x, 0, EXIT.z);
+    const end = level.locations[level.locations.length - 1];
+    exit.position.set(end.x, 0, end.z);
     this.scene.add(exit);
 
-    this.bridgeMaterial = this.material(0x579c91);
+    this.bridgeMaterial = this.material(forest ? 0x8b8059 : 0x579c91);
     this.bridgeMaterial.emissive.setHex(0x20554a);
     const plank = this.geometry(new BoxGeometry(0.28, 0.24, 1));
-    for (let index = 0; index < LOCATIONS.length - 1; index++) {
-      const from = LOCATIONS[index];
-      const to = LOCATIONS[index + 1];
+    for (let index = 0; index < level.locations.length - 1; index++) {
+      const from = level.locations[index];
+      const to = level.locations[index + 1];
       const group = to.id === 'exit' ? this.exitBridge : new Group();
       group.name = to.id === 'exit' ? 'exit-bridge' : 'bridge-' + index;
       for (const fraction of [0.35, 0.5, 0.65]) {
@@ -115,18 +121,52 @@ export class WorldScene {
       this.portalMaterial,
     );
     portal.name = 'exit-portal';
-    portal.position.set(EXIT.x, 1.23, EXIT.z - 0.25);
+    portal.position.set(end.x, 1.23, end.z - 0.25);
     this.scene.add(portal);
-    this.applyPuzzle(initialPuzzle());
+    if (forest) {
+      this.buildForest();
+    }
+    this.applyPuzzle(initialPuzzle(LEVELS.indexOf(level)));
+  }
+
+  private buildForest(): void {
+    const bark = this.material(0x594933);
+    const leaves = this.material(0x407b48);
+    const trunk = this.geometry(new CylinderGeometry(0.12, 0.22, 1.6, 6));
+    const crown = this.geometry(new IcosahedronGeometry(0.65, 1));
+    this.canopy.name = 'forest-canopy';
+    for (let i = 0; i < 12; i++) {
+      const x = -4 + (i % 6) * 1.9;
+      const z = i < 6 ? -3.2 : 2.8;
+      const stem = new Mesh(trunk, bark);
+      stem.position.set(x, 0.65, z);
+      this.scene.add(stem);
+      const top = new Mesh(crown, leaves);
+      top.position.set(x, 1.7, z);
+      this.canopy.add(top);
+    }
+    this.scene.add(this.canopy);
+    const end = this.level.locations[this.level.locations.length - 1];
+    const bar = this.geometry(new BoxGeometry(0.16, 1.5, 0.16));
+    for (const offset of [-0.45, 0, 0.45]) {
+      const gateBar = new Mesh(bar, bark);
+      gateBar.position.set(end.x + offset, 0.95, end.z - 0.25);
+      this.gate.add(gateBar);
+    }
+    this.gate.name = 'forest-gate';
+    this.scene.add(this.gate);
   }
 
   applyPuzzle(state: PuzzleState): void {
-    const island = LOCATIONS.find((item) => item.id === state.position);
+    const island = this.level.locations.find(
+      (item) => item.id === state.position,
+    );
     if (island) {
       this.player.position.set(island.x, 0.48, island.z + 0.6);
     }
     const open = allCrystalsActive(state);
     this.exitBridge.visible = open;
+    this.gate.visible = !open;
     this.portalMaterial.color.setHex(open ? 0xa5f0e3 : 0x52636e);
     this.portalMaterial.emissive.setHex(open ? 0x28766e : 0x000000);
     for (const [id, crystal] of this.crystals) {
@@ -147,6 +187,7 @@ export class WorldScene {
     this.floating.position.y = motion.lift;
     this.light.intensity = motion.light;
     this.bridgeMaterial.emissiveIntensity = 1 + motion.lift;
+    this.canopy.rotation.z = motion.lift * 0.025;
   }
 
   dispose(): void {
@@ -164,6 +205,9 @@ export class WorldScene {
     this.materials.clear();
     this.crystals.clear();
     this.floating.clear();
+    this.canopy.clear();
+    this.gate.clear();
+    this.exitBridge.clear();
     this.scene.clear();
   }
 
