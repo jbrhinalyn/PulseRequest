@@ -140,6 +140,55 @@ test('renders the 3D scene with an explicit software graphics driver', async () 
     await expect(status).toHaveText('3D preview · Static mode');
     await expect(canvas).toBeVisible();
     console.log('PQ03_WEBGL_RENDERING=PASS (software driver)');
+    const beforeMove = await canvas.screenshot();
+    await page.getByRole('button', { name: 'Move right' }).click();
+    await expect(page.getByTestId('puzzle-position')).toHaveText(
+      'Location: Center',
+    );
+    await expect
+      .poll(async () => !(await canvas.screenshot()).equals(beforeMove))
+      .toBe(true);
+    console.log('PQ04_STATIC_3D_INTERACTION=PASS');
+  } finally {
+    await app.close();
+  }
+});
+
+test('completes and resets the puzzle without WebGL or timed input', async () => {
+  const app = await electron.launch({
+    executablePath: electronExecutable,
+    args: ['--disable-webgl', '.'],
+  });
+  try {
+    const page = await app.firstWindow();
+    await expect(page.getByTestId('world-static')).toBeVisible();
+    const area = page.getByRole('region', { name: 'Crystal puzzle' });
+    const position = page.getByTestId('puzzle-position');
+    const progress = page.getByTestId('puzzle-progress');
+    const status = page.getByTestId('puzzle-status');
+    await area.focus();
+    await page.keyboard.press('ArrowLeft');
+    await expect(status).toContainText('Boundary reached');
+    await page.keyboard.press('e');
+    await expect(progress).toHaveText('Crystals: 1 / 3');
+    await page.keyboard.press('e');
+    await expect(progress).toHaveText('Crystals: 1 / 3');
+    await page.keyboard.press('ArrowRight');
+    await expect(position).toHaveText('Location: Center');
+    await page.getByRole('button', { name: 'Activate crystal' }).click();
+    await page.getByRole('button', { name: 'Move right' }).click();
+    await expect(position).toHaveText('Location: East');
+    await page.getByRole('button', { name: 'Move right' }).click();
+    await expect(status).toContainText('Boundary reached');
+    await page.getByRole('button', { name: 'Project status' }).click();
+    await page.getByRole('button', { name: 'Pause simulation' }).click();
+    await page.getByRole('button', { name: 'Activate crystal' }).click();
+    await expect(progress).toHaveText('Crystals: 3 / 3');
+    await expect(status).toContainText('Puzzle complete');
+    await page.getByRole('button', { name: 'Reset puzzle' }).click();
+    await expect(position).toHaveText('Location: West');
+    await expect(progress).toHaveText('Crystals: 0 / 3');
+    console.log('PQ04_ACCESSIBLE_PUZZLE=PASS');
   } finally {
     await app.close();
   }

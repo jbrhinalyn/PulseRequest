@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Mesh, type BufferGeometry, type Material } from 'three';
+import {
+  initialPuzzle,
+  transition,
+} from '../../src/app/core/puzzle/puzzle-state';
 import { WorldScene } from '../../src/app/core/world/world-scene';
 
 describe('world scene', () => {
@@ -14,8 +18,26 @@ describe('world scene', () => {
     world.dispose();
   });
 
+  it('reflects player movement, crystal activation and reset', () => {
+    const world = new WorldScene();
+    const player = world.scene.getObjectByName('puzzle-player')!;
+    const west = world.scene.getObjectByName('crystal-west') as Mesh;
+    const inactive = west.material;
+    expect(player.position.x).toBe(-2.6);
+    let state = transition(initialPuzzle(), 'interact');
+    state = transition(state, 'right');
+    world.applyPuzzle(state);
+    expect(player.position.x).toBe(0);
+    expect(west.material).not.toBe(inactive);
+    world.applyPuzzle(initialPuzzle());
+    expect(player.position.x).toBe(-2.6);
+    expect(west.material).toBe(inactive);
+    world.dispose();
+  });
+
   it('disposes every shared geometry and material exactly once', () => {
     const world = new WorldScene();
+    world.applyPuzzle(transition(initialPuzzle(), 'interact'));
     const geometries = new Set<BufferGeometry>();
     const materials = new Set<Material>();
     world.scene.traverse((object) => {

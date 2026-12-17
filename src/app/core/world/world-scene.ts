@@ -11,9 +11,16 @@ import {
   MeshStandardMaterial,
   PerspectiveCamera,
   Scene,
+  SphereGeometry,
   type BufferGeometry,
   type Material,
 } from 'three';
+import {
+  initialPuzzle,
+  ISLANDS,
+  type IslandId,
+  type PuzzleState,
+} from '../puzzle/puzzle-state';
 import type { WorldMotion } from './world-motion';
 
 /** The preview owns all of its geometry and materials; no assets are loaded. */
@@ -24,6 +31,13 @@ export class WorldScene {
   private readonly light = new HemisphereLight(0xc2fcff, 0x233044, 1);
   private readonly geometries = new Set<BufferGeometry>();
   private readonly materials = new Set<Material>();
+  private readonly crystals = new Map<
+    IslandId,
+    Mesh<BufferGeometry, MeshStandardMaterial>
+  >();
+  private readonly inactiveCrystal: MeshStandardMaterial;
+  private readonly activeCrystal: MeshStandardMaterial;
+  private readonly player: Mesh;
   private disposed = false;
 
   constructor() {
@@ -37,24 +51,43 @@ export class WorldScene {
 
     const stone = this.material(0x365968);
     const grass = this.material(0x28766e);
-    const crystal = this.material(0x8edfd7);
+    this.inactiveCrystal = this.material(0x8edfd7);
+    this.activeCrystal = this.material(0xffd78a);
+    this.activeCrystal.emissive.setHex(0x553000);
+    this.player = new Mesh(
+      this.geometry(new SphereGeometry(0.22, 12, 8)),
+      this.material(0xf1f5f9),
+    );
+    this.player.name = 'puzzle-player';
+    this.scene.add(this.player);
     const ground = new Mesh(this.geometry(new BoxGeometry(14, 0.3, 14)), stone);
     ground.position.y = -0.55;
     this.scene.add(ground);
 
     const platform = this.geometry(new CylinderGeometry(1.35, 1.15, 0.5, 6));
     const gem = this.geometry(new IcosahedronGeometry(0.48, 0));
-    for (const [x, z] of [
-      [-2.6, 0.8],
-      [0, 0],
-      [2.6, -0.8],
-    ]) {
+    for (const { id, x, z } of ISLANDS) {
       const island = new Mesh(platform, grass);
       island.position.set(x, 0, z);
       this.scene.add(island);
-      const marker = new Mesh(gem, crystal);
+      const marker = new Mesh(gem, this.inactiveCrystal);
+      marker.name = 'crystal-' + id;
+      this.crystals.set(id, marker);
       marker.position.set(x, 0.95, z);
       this.floating.add(marker);
+    }
+    this.applyPuzzle(initialPuzzle());
+  }
+
+  applyPuzzle(state: PuzzleState): void {
+    const island = ISLANDS.find((item) => item.id === state.position);
+    if (island) {
+      this.player.position.set(island.x, 0.48, island.z + 0.6);
+    }
+    for (const [id, crystal] of this.crystals) {
+      crystal.material = state.activated.includes(id)
+        ? this.activeCrystal
+        : this.inactiveCrystal;
     }
   }
 
@@ -83,6 +116,7 @@ export class WorldScene {
     }
     this.geometries.clear();
     this.materials.clear();
+    this.crystals.clear();
     this.floating.clear();
     this.scene.clear();
   }
