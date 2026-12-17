@@ -1,0 +1,59 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - run: npm run format:check
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+      - name: Install Electron binary explicitly
+        run: |
+          # Electron >=42 downloads on demand, not during npm postinstall.
+          ./node_modules/.bin/install-electron
+      - name: Check installed Electron runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          node -e 'const fs = require("node:fs"); const binary = require("electron"); fs.writeFileSync(process.argv[1], binary);' "$RUNNER_TEMP/electron-path.txt"
+          binary="$(cat "$RUNNER_TEMP/electron-path.txt")"
+          printf 'Electron executable: %s\n' "$binary"
+          if [[ ! -f "$binary" || ! -x "$binary" ]]; then
+            echo "::error::Electron binary missing or not executable"
+            exit 1
+          fi
+          ldd "$binary" | tee "$RUNNER_TEMP/electron-libraries.txt"
+          if grep -q 'not found' "$RUNNER_TEMP/electron-libraries.txt"; then
+            echo "::error::Electron shared libraries missing"
+            exit 1
+          fi
+          expected="$(node -p "require('./node_modules/electron/package.json').version")"
+          # Electron may print unrelated font-cache warnings to stdout.
+          # Preserve the command's exit status and full output, then compare
+          # exactly one standalone version line against the installed package.
+          output="$(xvfb-run -a "$binary" --version)"
+          printf '%s\n' "$output"
+          actual="$(printf '%s\n' "$output" | grep -Ex 'v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?')"
+          printf 'Expected Electron: v%s; actual: %s\n' "$expected" "$actual"
+          test "$actual" = "v$expected"
+      - name: Desktop smoke test
+        env:
+          DEBUG: pw:browser
+        run: xvfb-run -a npm run test:e2e
