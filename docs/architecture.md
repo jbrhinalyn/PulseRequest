@@ -12,6 +12,12 @@ The engine rejects missing, invalid, non-finite, out-of-range, stale (older than
 
 Angular Signals exposes current state to the shell. Start and stop are idempotent; stopping clears the timer, stops both providers and clears the sample. Component destruction stops the engine. The shell offers pause and resume without exposing numerical readings. No camera, microphone, storage, network request, SDK or IPC change is introduced.
 
+## World preview (PQ-03)
+
+Three.js renders a small procedural world (three stone islands and crystals) with a virtual perspective camera, hemisphere light and directional light. The renderer uses locally bundled code and no textures, remote assets, physical camera or sensor permissions. Only synthetic PQ-02 animation channels drive small bounded changes to crystal height and light intensity, with frame-time interpolation. No gameplay or scoring is introduced.
+
+The Angular preview owns its renderer, scene, resize observer, media query and visibility listeners, and a single cancellable animation frame loop. Pixel ratio is capped at 1.5; the camera projection follows viewport dimensions. Paused or missing signals, reduced-motion preference, manual static mode and hidden windows stop animation. Static mode renders a neutral scene. If WebGL is unavailable or context is lost, the preview releases graphics and shows a textual static alternative. Destruction cancels frames, disconnects observers, removes listeners and disposes owned geometry, material and renderer resources.
+
 ## Build and verification
 
 GitHub Actions runs lint, unit tests, production build and an Electron smoke test on Ubuntu. CI installs dependencies using npm ci and the committed package-lock.json, checks formatting without rewriting source, and explicitly installs and verifies Electron before the desktop smoke test. No release packaging or deployment occurs in this milestone.

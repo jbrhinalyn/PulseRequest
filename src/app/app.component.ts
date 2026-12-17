@@ -1,10 +1,12 @@
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { initialSession } from './core/session';
+import { WorldPreviewComponent } from './world-preview.component';
 import { idleSignalState, SignalEngine } from './core/signals/signal-engine';
 
 @Component({
   selector: 'pq-root',
   standalone: true,
+  imports: [WorldPreviewComponent],
   template: `
     <main class="shell">
       <header>
@@ -38,6 +40,7 @@ import { idleSignalState, SignalEngine } from './core/signals/signal-engine';
           </button>
         </div>
       </section>
+      <pq-world-preview [state]="signalState()" />
       <footer>Local-first · No camera or account required</footer>
     </main>
   `,
