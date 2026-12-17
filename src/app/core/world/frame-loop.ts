@@ -38,7 +38,9 @@ export class FrameLoop {
     }
 
     const delta =
-      this.previous === null ? 0 : Math.min(100, Math.max(0, now - this.previous));
+      this.previous === null
+        ? 0
+        : Math.min(100, Math.max(0, now - this.previous));
     this.previous = now;
     try {
       this.draw(delta);

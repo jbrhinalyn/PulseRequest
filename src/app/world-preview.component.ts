@@ -26,14 +26,12 @@ import { WorldScene } from './core/world/world-scene';
     <section class="world-preview" aria-labelledby="world-preview-title">
       <h2 id="world-preview-title">Living world preview</h2>
       <div class="world-viewport" #viewport>
-        <canvas
-          #canvas
-          aria-hidden="true"
-          [hidden]="!available()"
-        ></canvas>
+        <canvas #canvas aria-hidden="true" [hidden]="!available()"></canvas>
         @if (!available()) {
           <div class="world-static" data-testid="world-static">
-            <p>Three stone islands and floating crystals beneath a quiet sky.</p>
+            <p>
+              Three stone islands and floating crystals beneath a quiet sky.
+            </p>
             <p>Static preview · No graphics acceleration required.</p>
           </div>
         }
@@ -46,15 +44,16 @@ import { WorldScene } from './core/world/world-scene';
       >
         Static preview
       </button>
-      <p class="world-note">Synthetic animation only. Gameplay is not yet available.</p>
+      <p class="world-note">
+        Synthetic animation only. Gameplay is not yet available.
+      </p>
     </section>
   `,
 })
 export class WorldPreviewComponent implements AfterViewInit {
   readonly state = input.required<SignalState>();
-  private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>(
-    'canvas',
-  );
+  private readonly canvas =
+    viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
   private readonly viewport =
     viewChild.required<ElementRef<HTMLDivElement>>('viewport');
   protected readonly available = signal(false);
@@ -104,10 +103,7 @@ export class WorldPreviewComponent implements AfterViewInit {
       this.observer = new ResizeObserver(this.onResize);
       this.observer.observe(this.viewport().nativeElement);
       this.onResize();
-      this.update(
-        this.state(),
-        this.systemReduced() || this.staticRequested(),
-      );
+      this.update(this.state(), this.systemReduced() || this.staticRequested());
     } catch {
       this.fail();
     }
@@ -119,10 +115,7 @@ export class WorldPreviewComponent implements AfterViewInit {
 
   private readonly onVisibility = (): void => {
     if (this.available()) {
-      this.update(
-        this.state(),
-        this.systemReduced() || this.staticRequested(),
-      );
+      this.update(this.state(), this.systemReduced() || this.staticRequested());
     }
   };
 
