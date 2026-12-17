@@ -40,12 +40,30 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
-      - name: Check installed Electron runtime
+      - name: Install Electron binary explicitly
         run: |
-          binary="$(node -p "require('electron')")"
-          test -x "$binary"
+          # Electron >=42 downloads on demand, not during npm postinstall.
+          ./node_modules/.bin/install-electron
+      - name: Check installed Electron runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          node -e 'const fs = require("node:fs"); const binary = require("electron"); fs.writeFileSync(process.argv[1], binary);' "$RUNNER_TEMP/electron-path.txt"
+          binary="$(cat "$RUNNER_TEMP/electron-path.txt")"
+          printf 'Electron executable: %s\n' "$binary"
+          if [[ ! -f "$binary" || ! -x "$binary" ]]; then
+            echo "::error::Electron binary missing or not executable"
+            exit 1
+          fi
           ldd "$binary" | tee "$RUNNER_TEMP/electron-libraries.txt"
-          if grep -q 'not found' "$RUNNER_TEMP/electron-libraries.txt"; then exit 1; fi
+          if grep -q 'not found' "$RUNNER_TEMP/electron-libraries.txt"; then
+            echo "::error::Electron shared libraries missing"
+            exit 1
+          fi
+          expected="$(node -p "require('./node_modules/electron/package.json').version")"
+          actual="$(xvfb-run -a "$binary" --version)"
+          printf 'Expected Electron: v%s; actual: %s\n' "$expected" "$actual"
+          test "$actual" = "v$expected"
       - name: Desktop smoke test
         env:
           DEBUG: pw:browser
