@@ -93,7 +93,7 @@ import { WorldScene } from './core/world/world-scene';
         @if (puzzle().phase === 'complete' && canContinue()) {
           <button
             type="button"
-            (click)="chooseLevel(puzzle().levelIndex + 1); puzzleControls.focus()"
+            (click)="nextLevel(); puzzleControls.focus()"
           >
             Next level
           </button>
@@ -110,8 +110,7 @@ import { WorldScene } from './core/world/world-scene';
         <ul class="puzzle-islands">
           @for (island of islands(); track island.id) {
             <li>
-              {{ island.label }}:
-              {{ island.active ? 'Active' : 'Inactive' }}
+              {{ island.label }}: {{ island.active ? 'Active' : 'Inactive' }}
               @if (puzzle().position === island.id) {
                 (Current location)
               }
@@ -173,11 +172,10 @@ export class WorldPreviewComponent implements AfterViewInit {
   protected readonly portalOpen = computed(() =>
     allCrystalsActive(this.puzzle()),
   );
-  protected readonly location = computed(
-    () =>
-      this.level().locations.find((item) => item.id === this.puzzle().position)
-        ?.label,
-  );
+  protected readonly location = computed(() => {
+    const id = this.puzzle().position;
+    return this.level().locations.find((item) => item.id === id)?.label;
+  });
   protected readonly available = signal(false);
   protected readonly staticRequested = signal(false);
   protected readonly status = signal('Static preview');
@@ -226,6 +224,10 @@ export class WorldPreviewComponent implements AfterViewInit {
 
   protected chooseLevel(index: number): void {
     this.adventure.update((state) => selectLevel(state, index));
+  }
+
+  protected nextLevel(): void {
+    this.chooseLevel(this.puzzle().levelIndex + 1);
   }
 
   protected onPuzzleKey(event: KeyboardEvent): void {

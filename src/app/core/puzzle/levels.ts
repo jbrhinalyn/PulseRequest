@@ -33,7 +33,8 @@ export const LEVELS: readonly LevelDefinition[] = [
     id: 'rhythm-bridge',
     number: '01',
     title: 'Rhythm Bridge',
-    description: 'Restore three crystals, cross the bridge and enter the portal.',
+    description:
+      'Restore three crystals, cross the bridge and enter the portal.',
     fallback: 'Three crystal islands lead to an exit portal.',
     setting: 'bridge',
     place: 'island',
@@ -43,7 +44,8 @@ export const LEVELS: readonly LevelDefinition[] = [
     id: 'living-forest',
     number: '02',
     title: 'Living Forest',
-    description: 'Explore three groves, awaken their crystals and open the gate.',
+    description:
+      'Explore three groves, awaken their crystals and open the gate.',
     fallback: 'A forest path connects three groves and a sealed exit.',
     setting: 'forest',
     place: 'grove',

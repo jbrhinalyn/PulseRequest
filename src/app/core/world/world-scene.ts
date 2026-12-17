@@ -158,7 +158,9 @@ export class WorldScene {
   }
 
   applyPuzzle(state: PuzzleState): void {
-    const island = this.level.locations.find((item) => item.id === state.position);
+    const island = this.level.locations.find(
+      (item) => item.id === state.position,
+    );
     if (island) {
       this.player.position.set(island.x, 0.48, island.z + 0.6);
     }
