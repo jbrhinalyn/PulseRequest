@@ -91,10 +91,7 @@ import { WorldScene } from './core/world/world-scene';
           </button>
         }
         @if (puzzle().phase === 'complete' && canContinue()) {
-          <button
-            type="button"
-            (click)="nextLevel(); puzzleControls.focus()"
-          >
+          <button type="button" (click)="nextLevel(); puzzleControls.focus()">
             Next level
           </button>
         }
