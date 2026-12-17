@@ -44,9 +44,7 @@ describe('signal validation', () => {
   it('rejects non-finite and out-of-range channels', () => {
     for (const value of [NaN, Infinity, -Infinity, -0.1, 1.1]) {
       expect(isValidSignal({ ...sample(), rhythm: value }, 1000)).toBe(false);
-      expect(isValidSignal({ ...sample(), ambient: value }, 1000)).toBe(
-        false,
-      );
+      expect(isValidSignal({ ...sample(), ambient: value }, 1000)).toBe(false);
     }
   });
 
