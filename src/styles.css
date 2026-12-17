@@ -120,3 +120,8 @@ footer {
   flex-wrap: wrap;
   gap: 0.5rem;
 }
+
+.puzzle-actions button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}

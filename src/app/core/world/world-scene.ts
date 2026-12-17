@@ -12,12 +12,16 @@ import {
   PerspectiveCamera,
   Scene,
   SphereGeometry,
+  TorusGeometry,
   type BufferGeometry,
   type Material,
 } from 'three';
 import {
+  allCrystalsActive,
+  EXIT,
   initialPuzzle,
   ISLANDS,
+  LOCATIONS,
   type IslandId,
   type PuzzleState,
 } from '../puzzle/puzzle-state';
@@ -38,13 +42,16 @@ export class WorldScene {
   private readonly inactiveCrystal: MeshStandardMaterial;
   private readonly activeCrystal: MeshStandardMaterial;
   private readonly player: Mesh;
+  private readonly bridgeMaterial: MeshStandardMaterial;
+  private readonly exitBridge = new Group();
+  private readonly portalMaterial: MeshStandardMaterial;
   private disposed = false;
 
   constructor() {
     this.scene.background = new Color(0x081b2c);
     this.scene.fog = new Fog(0x081b2c, 15, 34);
-    this.camera.position.set(8, 6, 10);
-    this.camera.lookAt(0, 0.8, 0);
+    this.camera.position.set(8, 7, 13);
+    this.camera.lookAt(1.3, 0.8, -0.4);
     const key = new DirectionalLight(0xffe4ae, 2);
     key.position.set(4, 8, 5);
     this.scene.add(this.light, key, this.floating);
@@ -61,10 +68,10 @@ export class WorldScene {
     this.player.name = 'puzzle-player';
     this.scene.add(this.player);
     const ground = new Mesh(this.geometry(new BoxGeometry(14, 0.3, 14)), stone);
-    ground.position.y = -0.55;
+    ground.position.y = -2.2;
     this.scene.add(ground);
 
-    const platform = this.geometry(new CylinderGeometry(1.35, 1.15, 0.5, 6));
+    const platform = this.geometry(new CylinderGeometry(1.05, 0.85, 0.5, 6));
     const gem = this.geometry(new IcosahedronGeometry(0.48, 0));
     for (const { id, x, z } of ISLANDS) {
       const island = new Mesh(platform, grass);
@@ -76,14 +83,52 @@ export class WorldScene {
       marker.position.set(x, 0.95, z);
       this.floating.add(marker);
     }
+    const exit = new Mesh(platform, grass);
+    exit.name = 'exit-platform';
+    exit.position.set(EXIT.x, 0, EXIT.z);
+    this.scene.add(exit);
+
+    this.bridgeMaterial = this.material(0x579c91);
+    this.bridgeMaterial.emissive.setHex(0x20554a);
+    const plank = this.geometry(new BoxGeometry(0.28, 0.24, 1));
+    for (let index = 0; index < LOCATIONS.length - 1; index++) {
+      const from = LOCATIONS[index];
+      const to = LOCATIONS[index + 1];
+      const group = to.id === 'exit' ? this.exitBridge : new Group();
+      group.name = to.id === 'exit' ? 'exit-bridge' : 'bridge-' + index;
+      for (const fraction of [0.35, 0.5, 0.65]) {
+        const segment = new Mesh(plank, this.bridgeMaterial);
+        segment.position.set(
+          from.x + (to.x - from.x) * fraction,
+          0.12,
+          from.z + (to.z - from.z) * fraction,
+        );
+        segment.rotation.y = -Math.atan2(to.z - from.z, to.x - from.x);
+        group.add(segment);
+      }
+      this.scene.add(group);
+    }
+
+    this.portalMaterial = this.material(0x52636e);
+    const portal = new Mesh(
+      this.geometry(new TorusGeometry(0.85, 0.13, 12, 32)),
+      this.portalMaterial,
+    );
+    portal.name = 'exit-portal';
+    portal.position.set(EXIT.x, 1.23, EXIT.z - 0.25);
+    this.scene.add(portal);
     this.applyPuzzle(initialPuzzle());
   }
 
   applyPuzzle(state: PuzzleState): void {
-    const island = ISLANDS.find((item) => item.id === state.position);
+    const island = LOCATIONS.find((item) => item.id === state.position);
     if (island) {
       this.player.position.set(island.x, 0.48, island.z + 0.6);
     }
+    const open = allCrystalsActive(state);
+    this.exitBridge.visible = open;
+    this.portalMaterial.color.setHex(open ? 0xa5f0e3 : 0x52636e);
+    this.portalMaterial.emissive.setHex(open ? 0x28766e : 0x000000);
     for (const [id, crystal] of this.crystals) {
       crystal.material = state.activated.includes(id)
         ? this.activeCrystal
@@ -101,6 +146,7 @@ export class WorldScene {
   apply(motion: WorldMotion): void {
     this.floating.position.y = motion.lift;
     this.light.intensity = motion.light;
+    this.bridgeMaterial.emissiveIntensity = 1 + motion.lift;
   }
 
   dispose(): void {

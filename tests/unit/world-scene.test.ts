@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import { Mesh, type BufferGeometry, type Material } from 'three';
+import {
+  Mesh,
+  type BufferGeometry,
+  type Material,
+  type MeshStandardMaterial,
+} from 'three';
 import {
   initialPuzzle,
   transition,
@@ -24,7 +29,8 @@ describe('world scene', () => {
     const west = world.scene.getObjectByName('crystal-west') as Mesh;
     const inactive = west.material;
     expect(player.position.x).toBe(-2.6);
-    let state = transition(initialPuzzle(), 'interact');
+    let state = transition(initialPuzzle(), 'start');
+    state = transition(state, 'interact');
     state = transition(state, 'right');
     world.applyPuzzle(state);
     expect(player.position.x).toBe(0);
@@ -35,9 +41,38 @@ describe('world scene', () => {
     world.dispose();
   });
 
+  it('opens the final bridge and animates its material independently', () => {
+    const world = new WorldScene();
+    const bridge = world.scene.getObjectByName('exit-bridge')!;
+    const portal = world.scene.getObjectByName('exit-portal') as Mesh;
+    const segment = bridge.children[0] as Mesh;
+    const material = segment.material as MeshStandardMaterial;
+    expect(bridge.visible).toBe(false);
+    const portalMaterial = portal.material as MeshStandardMaterial;
+    const lockedColor = portalMaterial.color.getHex();
+    let state = transition(initialPuzzle(), 'start');
+    state = transition(state, 'interact');
+    state = transition(state, 'right');
+    state = transition(state, 'interact');
+    state = transition(state, 'right');
+    state = transition(state, 'interact');
+    world.applyPuzzle(state);
+    expect(bridge.visible).toBe(true);
+    expect(portalMaterial.color.getHex()).not.toBe(lockedColor);
+    world.apply({ lift: 0.2, light: 1 });
+    expect(material.emissiveIntensity).toBe(1.2);
+    world.apply({ lift: 0, light: 1 });
+    expect(material.emissiveIntensity).toBe(1);
+    world.applyPuzzle(initialPuzzle());
+    expect(bridge.visible).toBe(false);
+    world.dispose();
+  });
+
   it('disposes every shared geometry and material exactly once', () => {
     const world = new WorldScene();
-    world.applyPuzzle(transition(initialPuzzle(), 'interact'));
+    world.applyPuzzle(
+      transition(transition(initialPuzzle(), 'start'), 'interact'),
+    );
     const geometries = new Set<BufferGeometry>();
     const materials = new Set<Material>();
     world.scene.traverse((object) => {
