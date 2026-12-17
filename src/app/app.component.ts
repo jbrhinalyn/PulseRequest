@@ -1,5 +1,6 @@
-import { Component, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { initialSession } from './core/session';
+import { idleSignalState, SignalEngine } from './core/signals/signal-engine';
 
 @Component({
   selector: 'pq-root',
@@ -25,6 +26,16 @@ import { initialSession } from './core/session';
         <div id="details" [hidden]="!showDetails()">
           <p>Foundation preview · Gameplay is not yet available.</p>
           <p>Mode: {{ session.mode }} · Camera disabled</p>
+          <p data-testid="signal-status" role="status">
+            {{ simulationStatus() }}
+          </p>
+          <button type="button" (click)="toggleSimulation()">
+            {{
+              signalState().mode === 'idle'
+                ? 'Resume simulation'
+                : 'Pause simulation'
+            }}
+          </button>
         </div>
       </section>
       <footer>Local-first · No camera or account required</footer>
@@ -34,4 +45,33 @@ import { initialSession } from './core/session';
 export class AppComponent {
   protected readonly session = initialSession();
   protected readonly showDetails = signal(false);
+  protected readonly signalState = signal(idleSignalState());
+  protected readonly simulationStatus = computed(() => {
+    switch (this.signalState().mode) {
+      case 'idle':
+        return 'Synthetic stream paused';
+      case 'primary':
+        return 'Synthetic stream active';
+      case 'fallback':
+        return 'Backup synthetic stream active';
+      case 'unavailable':
+        return 'Synthetic stream unavailable';
+    }
+  });
+  private readonly engine = new SignalEngine((state) =>
+    this.signalState.set(state),
+  );
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.engine.stop());
+    this.engine.start();
+  }
+
+  protected toggleSimulation(): void {
+    if (this.signalState().mode === 'idle') {
+      this.engine.start();
+    } else {
+      this.engine.stop();
+    }
+  }
 }

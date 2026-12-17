@@ -22,6 +22,12 @@ test('desktop shell exposes safe session info and keyboard-accessible status', a
     await expect(
       page.getByText('Mode: simulation · Camera disabled'),
     ).toBeVisible();
+    const status = page.getByTestId('signal-status');
+    await expect(status).toHaveText('Synthetic stream active');
+    await page.getByRole('button', { name: 'Pause simulation' }).click();
+    await expect(status).toHaveText('Synthetic stream paused');
+    await page.getByRole('button', { name: 'Resume simulation' }).click();
+    await expect(status).toHaveText('Synthetic stream active');
     const info = await page.evaluate(async () => {
       const api = (
         window as unknown as {
