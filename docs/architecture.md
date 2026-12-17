@@ -22,7 +22,11 @@ The Angular preview owns its renderer, scene, resize observer, media query and v
 
 A pure state transition function tracks the current island, unique crystal activations and completion. The three existing island coordinates are shared by the state model and 3D scene. Left/right movement is limited to adjacent islands; outer boundaries prevent movement outside the path. Interaction activates the current crystal only. Repeated activation is idempotent, and completion locks actions until reset. There is no physics engine, timer, sensor input, physiological scoring or persisted progress.
 
-The world preview owns an in-memory Angular signal for puzzle state. Focused keyboard actions (Left/Right or A/D and E) and native buttons call the same transition function; native Tab, Enter and Space behavior is preserved. The text location, objective count, crystal states and action feedback remain available with WebGL disabled, reduced motion or paused synthetic animation. The 3D scene reflects position and activation, including when animation is stopped. PQ-05 will build the first complete level using these mechanics.
+The world preview owns an in-memory Angular signal for puzzle state. Focused keyboard actions (Left/Right or A/D and E) and native buttons call the same transition function; native Tab, Enter and Space behavior is preserved. The text location, objective count, crystal states and action feedback remain available with WebGL disabled, reduced motion or paused synthetic animation. The 3D scene reflects position and activation, including when animation is stopped. PQ-05 extends these mechanics into the first complete level.
+
+## Rhythm Bridge (PQ-05)
+
+The same pure puzzle state now tracks ready, playing and complete phases. Start initializes the west island, adjacent movement and crystal activation remain unchanged, and all three unique activations unlock the final bridge to a fourth location (exit). Explicit interaction at that portal completes the level; replay or reset clears all progress. The renderer uses the shared location coordinates, procedural planks, a portal ring and crystal materials. Bridge emissive intensity follows the existing bounded synthetic animation channel; the final bridge visibility and portal state depend only on crystal activation, not signal values. Neutral motion preserves a static bridge, and text status and native controls remain fully playable without graphics. No new dependencies, storage, timing requirement or device access.
 
 ## Build and verification
 

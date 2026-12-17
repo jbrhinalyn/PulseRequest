@@ -71,7 +71,7 @@ test('world preview respects static and reduced-motion modes', async () => {
   try {
     const page = await app.firstWindow();
     await expect(
-      page.getByRole('heading', { name: 'Living world preview' }),
+      page.getByRole('heading', { name: 'Rhythm Bridge' }),
     ).toBeVisible();
     const status = page.getByTestId('world-status');
     await expect(status).toHaveText(
@@ -140,6 +140,7 @@ test('renders the 3D scene with an explicit software graphics driver', async () 
     await expect(status).toHaveText('3D preview · Static mode');
     await expect(canvas).toBeVisible();
     console.log('PQ03_WEBGL_RENDERING=PASS (software driver)');
+    await page.getByRole('button', { name: 'Start level' }).click();
     const beforeMove = await canvas.screenshot();
     await page.getByRole('button', { name: 'Move right' }).click();
     await expect(page.getByTestId('puzzle-position')).toHaveText(
@@ -166,6 +167,7 @@ test('completes and resets the puzzle without WebGL or timed input', async () =>
     const position = page.getByTestId('puzzle-position');
     const progress = page.getByTestId('puzzle-progress');
     const status = page.getByTestId('puzzle-status');
+    await page.getByRole('button', { name: 'Start level' }).click();
     await area.focus();
     await page.keyboard.press('ArrowLeft');
     await expect(status).toContainText('Boundary reached');
@@ -179,16 +181,67 @@ test('completes and resets the puzzle without WebGL or timed input', async () =>
     await page.getByRole('button', { name: 'Move right' }).click();
     await expect(position).toHaveText('Location: East');
     await page.getByRole('button', { name: 'Move right' }).click();
-    await expect(status).toContainText('Boundary reached');
+    await expect(status).toContainText('Exit locked');
     await page.getByRole('button', { name: 'Project status' }).click();
     await page.getByRole('button', { name: 'Pause simulation' }).click();
     await page.getByRole('button', { name: 'Activate crystal' }).click();
     await expect(progress).toHaveText('Crystals: 3 / 3');
-    await expect(status).toContainText('Puzzle complete');
+    await expect(status).toContainText('exit bridge is open');
+    await page.getByRole('button', { name: 'Move right' }).click();
+    await expect(position).toHaveText('Location: Exit');
+    await page.getByRole('button', { name: 'Enter portal' }).click();
+    await expect(status).toHaveText('Rhythm Bridge complete!');
     await page.getByRole('button', { name: 'Reset puzzle' }).click();
     await expect(position).toHaveText('Location: West');
     await expect(progress).toHaveText('Crystals: 0 / 3');
     console.log('PQ04_ACCESSIBLE_PUZZLE=PASS');
+  } finally {
+    await app.close();
+  }
+});
+
+test('plays Rhythm Bridge through the portal and replays in static 3D', async () => {
+  const app = await electron.launch({
+    executablePath: electronExecutable,
+    args: ['--use-gl=angle', '--use-angle=swiftshader', '.'],
+  });
+  try {
+    const page = await app.firstWindow();
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect(page.getByTestId('world-status')).toHaveText(
+      '3D preview · Static mode',
+    );
+    const phase = page.getByTestId('level-phase');
+    const position = page.getByTestId('puzzle-position');
+    const progress = page.getByTestId('puzzle-progress');
+    const portal = page.getByTestId('portal-status');
+    const canvas = page.locator('.world-viewport canvas');
+    await expect(phase).toHaveText('Level: ready');
+    await expect(portal).toHaveText('Exit portal: Locked');
+    await page.getByRole('button', { name: 'Start level' }).click();
+    await expect(phase).toHaveText('Level: playing');
+    await page.keyboard.press('e');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('e');
+    await page.keyboard.press('ArrowRight');
+    await expect(portal).toHaveText('Exit portal: Locked');
+    const locked = await canvas.screenshot();
+    await page.keyboard.press('e');
+    await expect(portal).toHaveText('Exit portal: Open');
+    await expect
+      .poll(async () => !(await canvas.screenshot()).equals(locked))
+      .toBe(true);
+    await page.keyboard.press('ArrowRight');
+    await expect(position).toHaveText('Location: Exit');
+    await expect(phase).toHaveText('Level: playing');
+    await page.keyboard.press('e');
+    await expect(phase).toHaveText('Level: complete');
+    await page.getByRole('button', { name: 'Replay level' }).click();
+    await expect(phase).toHaveText('Level: playing');
+    await expect(portal).toHaveText('Exit portal: Locked');
+    await expect(position).toHaveText('Location: West');
+    await expect(progress).toHaveText('Crystals: 0 / 3');
+    console.log('PQ05_RHYTHM_BRIDGE=PASS');
   } finally {
     await app.close();
   }

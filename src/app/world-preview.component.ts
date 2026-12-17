@@ -14,8 +14,10 @@ import { WebGLRenderer } from 'three';
 import type { SignalState } from './core/signals/signal-engine';
 import { puzzleActionForKey } from './core/puzzle/puzzle-input';
 import {
+  allCrystalsActive,
   initialPuzzle,
   ISLANDS,
+  LOCATIONS,
   transition,
   type PuzzleAction,
 } from './core/puzzle/puzzle-state';
@@ -32,14 +34,14 @@ import { WorldScene } from './core/world/world-scene';
   standalone: true,
   template: `
     <section class="world-preview" aria-labelledby="world-preview-title">
-      <h2 id="world-preview-title">Living world preview</h2>
+      <p class="eyebrow">LEVEL 01</p>
+      <h2 id="world-preview-title">Rhythm Bridge</h2>
+      <p>Restore three crystals, cross the bridge and enter the portal.</p>
       <div class="world-viewport" #viewport>
         <canvas #canvas aria-hidden="true" [hidden]="!available()"></canvas>
         @if (!available()) {
           <div class="world-static" data-testid="world-static">
-            <p>
-              Three stone islands and floating crystals beneath a quiet sky.
-            </p>
+            <p>Three crystal islands lead to an exit portal.</p>
             <p>Static preview · No graphics acceleration required.</p>
           </div>
         }
@@ -61,16 +63,27 @@ import { WorldScene } from './core/world/world-scene';
         aria-labelledby="puzzle-title"
         aria-describedby="puzzle-help"
         tabindex="0"
+        #puzzleControls
         (keydown)="onPuzzleKey($event)"
       >
         <h3 id="puzzle-title">Crystal puzzle</h3>
         <p id="puzzle-help">
           Focus this area and use Left/Right arrows or A/D to move, and E to
-          activate. The buttons perform the same actions.
+          interact. The buttons perform the same actions.
         </p>
+        @if (puzzle().phase !== 'playing') {
+          <button type="button" (click)="act('start'); puzzleControls.focus()">
+            {{ puzzle().phase === 'complete' ? 'Replay level' : 'Start level' }}
+          </button>
+        }
+        <p data-testid="level-phase">Level: {{ puzzle().phase }}</p>
         <p data-testid="puzzle-position">Location: {{ location() }}</p>
         <p data-testid="puzzle-progress">
           Crystals: {{ puzzle().activated.length }} / {{ islands.length }}
+        </p>
+        <p data-testid="portal-status">
+          Exit portal:
+          {{ portalOpen() ? 'Open' : 'Locked' }}
         </p>
         <ul class="puzzle-islands">
           @for (island of islands; track island.id) {
@@ -87,10 +100,28 @@ import { WorldScene } from './core/world/world-scene';
         </ul>
         <p role="status" data-testid="puzzle-status">{{ puzzle().message }}</p>
         <div class="puzzle-actions">
-          <button type="button" (click)="act('left')">Move left</button>
-          <button type="button" (click)="act('right')">Move right</button>
-          <button type="button" (click)="act('interact')">
-            Activate crystal
+          <button
+            type="button"
+            (click)="act('left')"
+            [disabled]="puzzle().phase !== 'playing'"
+          >
+            Move left
+          </button>
+          <button
+            type="button"
+            (click)="act('right')"
+            [disabled]="puzzle().phase !== 'playing'"
+          >
+            Move right
+          </button>
+          <button
+            type="button"
+            (click)="act('interact')"
+            [disabled]="puzzle().phase !== 'playing'"
+          >
+            {{
+              puzzle().position === 'exit' ? 'Enter portal' : 'Activate crystal'
+            }}
           </button>
           <button type="button" (click)="act('reset')">Reset puzzle</button>
         </div>
@@ -106,8 +137,11 @@ export class WorldPreviewComponent implements AfterViewInit {
     viewChild.required<ElementRef<HTMLDivElement>>('viewport');
   protected readonly islands = ISLANDS;
   protected readonly puzzle = signal(initialPuzzle());
+  protected readonly portalOpen = computed(() =>
+    allCrystalsActive(this.puzzle()),
+  );
   protected readonly location = computed(
-    () => ISLANDS.find((island) => island.id === this.puzzle().position)?.label,
+    () => LOCATIONS.find((item) => item.id === this.puzzle().position)?.label,
   );
   protected readonly available = signal(false);
   protected readonly staticRequested = signal(false);
