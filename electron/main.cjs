@@ -27,23 +27,32 @@ function createWindow() {
   });
 }
 
-app.whenReady().then(() => {
-  session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
-  session.defaultSession.setPermissionCheckHandler(() => false);
-  ipcMain.handle('pq:session-info', (event) => {
-    if (!event.senderFrame || event.senderFrame.url !== entryUrl || event.senderFrame !== event.sender.mainFrame) {
-      throw new Error('Unauthorized IPC sender');
-    }
-    return { mode: 'simulation', cameraEnabled: false };
+app
+  .whenReady()
+  .then(() => {
+    session.defaultSession.setPermissionRequestHandler(
+      (_contents, _permission, callback) => callback(false),
+    );
+    session.defaultSession.setPermissionCheckHandler(() => false);
+    ipcMain.handle('pq:session-info', (event) => {
+      if (
+        !event.senderFrame ||
+        event.senderFrame.url !== entryUrl ||
+        event.senderFrame !== event.sender.mainFrame
+      ) {
+        throw new Error('Unauthorized IPC sender');
+      }
+      return { mode: 'simulation', cameraEnabled: false };
+    });
+    createWindow();
+    app.on('activate', () => {
+      if (BrowserWindow.getAllWindows().length === 0) createWindow();
+    });
+  })
+  .catch((error) => {
+    console.error('Desktop initialization failed:', error);
+    app.quit();
   });
-  createWindow();
-  app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow();
-  });
-}).catch((error) => {
-  console.error('Desktop initialization failed:', error);
-  app.quit();
-});
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();

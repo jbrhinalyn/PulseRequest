@@ -7,7 +7,7 @@ A local-first, accessible desktop puzzle adventure. Independent portfolio projec
 Requires Node.js 22.12+ (22.x recommended) and npm.
 
 ```sh
-npm install
+npm ci
 npm run build
 npm start
 ```

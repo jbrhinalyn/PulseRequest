@@ -18,24 +18,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      # Temporary PQ-01 recovery: produce reviewable source changes without write credentials.
-      - name: Generate missing dependency lock
-        if: ${{ hashFiles('package-lock.json') == '' }}
-        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
-      - name: Prepare reviewable bootstrap patch
-        run: |
-          npm run format
-          git add -N package-lock.json
-          git diff --binary > "$RUNNER_TEMP/pq01-bootstrap.patch"
-      - name: Upload bootstrap patch
-        uses: actions/upload-artifact@v4
-        with:
-          name: pq01-bootstrap-patch
-          path: ${{ runner.temp }}/pq01-bootstrap.patch
-          if-no-files-found: error
-          retention-days: 7
       - run: npm run format:check
       - run: npm run lint
       - run: npm test

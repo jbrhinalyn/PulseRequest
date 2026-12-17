@@ -6,4 +6,4 @@ PQ-01 intentionally contains no game engine, camera SDK, backend, database or au
 
 ## Build and verification
 
-GitHub Actions runs lint, unit tests, production build and an Electron smoke test on Ubuntu. Dependency installation initially uses npm install with exact direct dependency versions; a verified package-lock.json is required before switching CI to npm ci and claiming reproducible builds. No release packaging or deployment occurs in this milestone.
+GitHub Actions runs lint, unit tests, production build and an Electron smoke test on Ubuntu. CI installs dependencies using npm ci and the committed package-lock.json, checks formatting without rewriting source, and explicitly installs and verifies Electron before the desktop smoke test. No release packaging or deployment occurs in this milestone.
