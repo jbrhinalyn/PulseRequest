@@ -62,3 +62,42 @@ test('desktop shell exposes safe session info and keyboard-accessible status', a
     await app.close();
   }
 });
+
+test('world preview respects static and reduced-motion modes', async () => {
+  const app = await electron.launch({
+    executablePath: electronExecutable,
+    args: ['.'],
+  });
+  try {
+    const page = await app.firstWindow();
+    await expect(
+      page.getByRole('heading', { name: 'Living world preview' }),
+    ).toBeVisible();
+    const status = page.getByTestId('world-status');
+    await expect(status).toHaveText(
+      /3D preview · Simulation active|Static preview · 3D rendering unavailable/,
+    );
+    const graphics = (await status.textContent())?.startsWith('3D preview');
+    const toggle = page.getByRole('button', { name: 'Static preview' });
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    if (graphics) {
+      await expect(status).toHaveText('3D preview · Static mode');
+      await expect(page.locator('.world-viewport canvas')).toBeVisible();
+    } else {
+      await expect(page.getByTestId('world-static')).toBeVisible();
+    }
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    if (graphics) {
+      await expect(status).toHaveText('3D preview · Static mode');
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      await expect(status).toHaveText('3D preview · Simulation active');
+    } else {
+      await expect(page.getByTestId('world-static')).toBeVisible();
+    }
+  } finally {
+    await app.close();
+  }
+});

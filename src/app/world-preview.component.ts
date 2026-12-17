@@ -1,0 +1,224 @@
+import {
+  AfterViewInit,
+  Component,
+  DestroyRef,
+  ElementRef,
+  effect,
+  inject,
+  input,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { WebGLRenderer } from 'three';
+import type { SignalState } from './core/signals/signal-engine';
+import { FrameLoop } from './core/world/frame-loop';
+import {
+  advanceMotion,
+  NEUTRAL_MOTION,
+  targetMotion,
+} from './core/world/world-motion';
+import { WorldScene } from './core/world/world-scene';
+
+@Component({
+  selector: 'pq-world-preview',
+  standalone: true,
+  template: `
+    <section class="world-preview" aria-labelledby="world-preview-title">
+      <h2 id="world-preview-title">Living world preview</h2>
+      <div class="world-viewport" #viewport>
+        <canvas
+          #canvas
+          aria-hidden="true"
+          [hidden]="!available()"
+        ></canvas>
+        @if (!available()) {
+          <div class="world-static" data-testid="world-static">
+            <p>Three stone islands and floating crystals beneath a quiet sky.</p>
+            <p>Static preview · No graphics acceleration required.</p>
+          </div>
+        }
+      </div>
+      <p role="status" data-testid="world-status">{{ status() }}</p>
+      <button
+        type="button"
+        (click)="staticRequested.set(!staticRequested())"
+        [attr.aria-pressed]="staticRequested()"
+      >
+        Static preview
+      </button>
+      <p class="world-note">Synthetic animation only. Gameplay is not yet available.</p>
+    </section>
+  `,
+})
+export class WorldPreviewComponent implements AfterViewInit {
+  readonly state = input.required<SignalState>();
+  private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>(
+    'canvas',
+  );
+  private readonly viewport =
+    viewChild.required<ElementRef<HTMLDivElement>>('viewport');
+  protected readonly available = signal(false);
+  protected readonly staticRequested = signal(false);
+  protected readonly status = signal('Static preview');
+  private readonly systemReduced = signal(false);
+  private renderer: WebGLRenderer | null = null;
+  private world: WorldScene | null = null;
+  private motion = NEUTRAL_MOTION;
+  private readonly loop = new FrameLoop(
+    {
+      request: (callback) => requestAnimationFrame(callback),
+      cancel: (id) => cancelAnimationFrame(id),
+    },
+    (delta) => this.draw(delta),
+    () => this.fail(),
+  );
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.cleanup());
+    effect(() => {
+      const state = this.state();
+      const reduced = this.systemReduced() || this.staticRequested();
+      if (this.available()) {
+        this.update(state, reduced);
+      }
+    });
+  }
+
+  private media: MediaQueryList | null = null;
+  private observer: ResizeObserver | null = null;
+  private canvasElement: HTMLCanvasElement | null = null;
+
+  ngAfterViewInit(): void {
+    const canvas = this.canvas().nativeElement;
+    this.canvasElement = canvas;
+    this.media = matchMedia('(prefers-reduced-motion: reduce)');
+    this.systemReduced.set(this.media.matches);
+    this.media.addEventListener('change', this.onMedia);
+    document.addEventListener('visibilitychange', this.onVisibility);
+    canvas.addEventListener('webglcontextlost', this.onContextLost);
+
+    try {
+      this.world = new WorldScene();
+      this.renderer = new WebGLRenderer({ canvas, antialias: true });
+      this.available.set(true);
+      this.observer = new ResizeObserver(this.onResize);
+      this.observer.observe(this.viewport().nativeElement);
+      this.onResize();
+      this.update(
+        this.state(),
+        this.systemReduced() || this.staticRequested(),
+      );
+    } catch {
+      this.fail();
+    }
+  }
+
+  private readonly onMedia = (event: MediaQueryListEvent): void => {
+    this.systemReduced.set(event.matches);
+  };
+
+  private readonly onVisibility = (): void => {
+    if (this.available()) {
+      this.update(
+        this.state(),
+        this.systemReduced() || this.staticRequested(),
+      );
+    }
+  };
+
+  private readonly onContextLost = (event: Event): void => {
+    event.preventDefault();
+    this.fail();
+  };
+
+  private readonly onResize = (): void => {
+    if (!this.renderer || !this.world) {
+      return;
+    }
+    try {
+      const { clientWidth, clientHeight } = this.viewport().nativeElement;
+      if (clientWidth === 0 || clientHeight === 0) {
+        return;
+      }
+      this.renderer.setPixelRatio(Math.min(1.5, window.devicePixelRatio || 1));
+      this.renderer.setSize(clientWidth, clientHeight, false);
+      this.world.resize(clientWidth, clientHeight);
+      if (!document.hidden) {
+        this.render();
+      }
+    } catch {
+      this.fail();
+    }
+  };
+
+  private update(state: SignalState, reduced: boolean): void {
+    if (reduced || state.sample === null || document.hidden) {
+      this.loop.stop();
+      this.motion = NEUTRAL_MOTION;
+      this.status.set(
+        reduced ? '3D preview · Static mode' : '3D preview · Paused',
+      );
+      if (!document.hidden) {
+        try {
+          this.render();
+        } catch {
+          this.fail();
+        }
+      }
+    } else {
+      this.status.set('3D preview · Simulation active');
+      this.loop.start();
+    }
+  }
+
+  private draw(delta: number): void {
+    const reduced = this.systemReduced() || this.staticRequested();
+    if (reduced || document.hidden || this.state().sample === null) {
+      this.update(this.state(), reduced);
+      return;
+    }
+    this.motion = advanceMotion(
+      this.motion,
+      targetMotion(this.state(), false),
+      delta,
+    );
+    this.render();
+  }
+
+  private render(): void {
+    if (this.world && this.renderer) {
+      this.world.apply(this.motion);
+      this.renderer.render(this.world.scene, this.world.camera);
+    }
+  }
+
+  private fail(): void {
+    this.available.set(false);
+    this.status.set('Static preview · 3D rendering unavailable');
+    this.releaseGraphics();
+  }
+
+  private releaseGraphics(): void {
+    this.loop.stop();
+    this.observer?.disconnect();
+    this.observer = null;
+    this.world?.dispose();
+    this.world = null;
+    const renderer = this.renderer;
+    this.renderer = null;
+    if (renderer) {
+      renderer.dispose();
+      renderer.forceContextLoss();
+    }
+  }
+
+  private cleanup(): void {
+    this.media?.removeEventListener('change', this.onMedia);
+    document.removeEventListener('visibilitychange', this.onVisibility);
+    this.canvasElement?.removeEventListener(
+      'webglcontextlost',
+      this.onContextLost,
+    );
+    this.releaseGraphics();
+  }
+}
