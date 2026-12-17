@@ -100,3 +100,23 @@ footer {
 .world-note {
   color: #b4cbd0;
 }
+
+.puzzle-controls {
+  margin-top: 1.5rem;
+  padding: 1rem;
+  border: 1px solid #416b77;
+  border-radius: 0.75rem;
+}
+.puzzle-controls:focus-visible {
+  outline: 3px solid white;
+  outline-offset: 4px;
+}
+.puzzle-islands {
+  padding-inline-start: 1.5rem;
+  line-height: 1.8;
+}
+.puzzle-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}

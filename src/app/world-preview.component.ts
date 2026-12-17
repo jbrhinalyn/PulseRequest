@@ -1,6 +1,7 @@
 import {
   AfterViewInit,
   Component,
+  computed,
   DestroyRef,
   ElementRef,
   effect,
@@ -11,6 +12,13 @@ import {
 } from '@angular/core';
 import { WebGLRenderer } from 'three';
 import type { SignalState } from './core/signals/signal-engine';
+import { puzzleActionForKey } from './core/puzzle/puzzle-input';
+import {
+  initialPuzzle,
+  ISLANDS,
+  transition,
+  type PuzzleAction,
+} from './core/puzzle/puzzle-state';
 import { FrameLoop } from './core/world/frame-loop';
 import {
   advanceMotion,
@@ -45,8 +53,48 @@ import { WorldScene } from './core/world/world-scene';
         Static preview
       </button>
       <p class="world-note">
-        Synthetic animation only. Gameplay is not yet available.
+        Synthetic signals animate the scene only. Puzzle actions have no time
+        limit.
       </p>
+      <section
+        class="puzzle-controls"
+        aria-labelledby="puzzle-title"
+        aria-describedby="puzzle-help"
+        tabindex="0"
+        (keydown)="onPuzzleKey($event)"
+      >
+        <h3 id="puzzle-title">Crystal puzzle</h3>
+        <p id="puzzle-help">
+          Focus this area and use Left/Right arrows or A/D to move, and E to
+          activate. The buttons perform the same actions.
+        </p>
+        <p data-testid="puzzle-position">Location: {{ location() }}</p>
+        <p data-testid="puzzle-progress">
+          Crystals: {{ puzzle().activated.length }} / {{ islands.length }}
+        </p>
+        <ul class="puzzle-islands">
+          @for (island of islands; track island.id) {
+            <li>
+              {{ island.label }}:
+              {{
+                puzzle().activated.includes(island.id) ? 'Active' : 'Inactive'
+              }}
+              @if (puzzle().position === island.id) {
+                (Current location)
+              }
+            </li>
+          }
+        </ul>
+        <p role="status" data-testid="puzzle-status">{{ puzzle().message }}</p>
+        <div class="puzzle-actions">
+          <button type="button" (click)="act('left')">Move left</button>
+          <button type="button" (click)="act('right')">Move right</button>
+          <button type="button" (click)="act('interact')">
+            Activate crystal
+          </button>
+          <button type="button" (click)="act('reset')">Reset puzzle</button>
+        </div>
+      </section>
     </section>
   `,
 })
@@ -56,6 +104,11 @@ export class WorldPreviewComponent implements AfterViewInit {
     viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
   private readonly viewport =
     viewChild.required<ElementRef<HTMLDivElement>>('viewport');
+  protected readonly islands = ISLANDS;
+  protected readonly puzzle = signal(initialPuzzle());
+  protected readonly location = computed(
+    () => ISLANDS.find((island) => island.id === this.puzzle().position)?.label,
+  );
   protected readonly available = signal(false);
   protected readonly staticRequested = signal(false);
   protected readonly status = signal('Static preview');
@@ -76,11 +129,36 @@ export class WorldPreviewComponent implements AfterViewInit {
     inject(DestroyRef).onDestroy(() => this.cleanup());
     effect(() => {
       const state = this.state();
+      const puzzle = this.puzzle();
       const reduced = this.systemReduced() || this.staticRequested();
       if (this.available()) {
+        this.world?.applyPuzzle(puzzle);
         this.update(state, reduced);
       }
     });
+  }
+
+  protected act(action: PuzzleAction): void {
+    this.puzzle.update((state) => transition(state, action));
+  }
+
+  protected onPuzzleKey(event: KeyboardEvent): void {
+    if (
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.isComposing ||
+      event.defaultPrevented
+    ) {
+      return;
+    }
+    const action = puzzleActionForKey(event.key);
+    if (action) {
+      event.preventDefault();
+      if (!event.repeat) {
+        this.act(action);
+      }
+    }
   }
 
   private media: MediaQueryList | null = null;
@@ -180,6 +258,7 @@ export class WorldPreviewComponent implements AfterViewInit {
 
   private render(): void {
     if (this.world && this.renderer) {
+      this.world.applyPuzzle(this.puzzle());
       this.world.apply(this.motion);
       this.renderer.render(this.world.scene, this.world.camera);
     }

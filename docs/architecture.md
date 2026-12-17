@@ -18,6 +18,12 @@ Three.js renders a small procedural world (three stone islands and crystals) wit
 
 The Angular preview owns its renderer, scene, resize observer, media query and visibility listeners, and a single cancellable animation frame loop. Pixel ratio is capped at 1.5; the camera projection follows viewport dimensions. Paused or missing signals, reduced-motion preference, manual static mode and hidden windows stop animation. Static mode renders a neutral scene. If WebGL is unavailable or context is lost, the preview releases graphics and shows a textual static alternative. Destruction cancels frames, disconnects observers, removes listeners and disposes owned geometry, material and renderer resources.
 
+## Puzzle mechanics (PQ-04)
+
+A pure state transition function tracks the current island, unique crystal activations and completion. The three existing island coordinates are shared by the state model and 3D scene. Left/right movement is limited to adjacent islands; outer boundaries prevent movement outside the path. Interaction activates the current crystal only. Repeated activation is idempotent, and completion locks actions until reset. There is no physics engine, timer, sensor input, physiological scoring or persisted progress.
+
+The world preview owns an in-memory Angular signal for puzzle state. Focused keyboard actions (Left/Right or A/D and E) and native buttons call the same transition function; native Tab, Enter and Space behavior is preserved. The text location, objective count, crystal states and action feedback remain available with WebGL disabled, reduced motion or paused synthetic animation. The 3D scene reflects position and activation, including when animation is stopped. PQ-05 will build the first complete level using these mechanics.
+
 ## Build and verification
 
 GitHub Actions runs lint, unit tests, production build and an Electron smoke test on Ubuntu. CI installs dependencies using npm ci and the committed package-lock.json, checks formatting without rewriting source, and explicitly installs and verifies Electron before the desktop smoke test. No release packaging or deployment occurs in this milestone.
