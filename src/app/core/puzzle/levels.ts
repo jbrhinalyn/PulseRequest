@@ -15,6 +15,7 @@ export interface LevelLocation {
   readonly label: string;
   readonly x: number;
   readonly z: number;
+  readonly stars?: number;
 }
 
 export interface LevelDefinition {
@@ -23,8 +24,8 @@ export interface LevelDefinition {
   readonly title: string;
   readonly description: string;
   readonly fallback: string;
-  readonly setting: 'bridge' | 'forest' | 'temple';
-  readonly place: 'island' | 'grove' | 'chamber';
+  readonly setting: 'bridge' | 'forest' | 'temple' | 'gateway';
+  readonly place: 'island' | 'grove' | 'chamber' | 'constellation';
   readonly sequence?: readonly IslandId[];
   readonly clue?: string;
   readonly locations: readonly LevelLocation[];
@@ -72,6 +73,24 @@ export const LEVELS: readonly LevelDefinition[] = [
       { id: 'west', label: 'Square Chamber', x: -2.6, z: 0.8 },
       { id: 'center', label: 'Triangle Chamber', x: 0, z: -0.8 },
       { id: 'east', label: 'Hexagon Chamber', x: 2.6, z: 0.8 },
+      { id: 'exit', label: 'Exit', x: 5.2, z: -1.6 },
+    ],
+  },
+  {
+    id: 'celestial-gateway',
+    number: '04',
+    title: 'Celestial Gateway',
+    description:
+      'Align the constellations and enter the gateway to complete your adventure.',
+    fallback: 'Three constellations span a starfield and a sealed gateway.',
+    setting: 'gateway',
+    place: 'constellation',
+    sequence: ['west', 'east', 'center'],
+    clue: 'Align the constellations from fewest to most stars: 2, 3, 5.',
+    locations: [
+      { id: 'west', label: 'Twin Stars (2)', x: -2.6, z: 0.8, stars: 2 },
+      { id: 'center', label: 'Crown Stars (5)', x: 0, z: -0.8, stars: 5 },
+      { id: 'east', label: 'Triad Stars (3)', x: 2.6, z: 0.8, stars: 3 },
       { id: 'exit', label: 'Exit', x: 5.2, z: -1.6 },
     ],
   },

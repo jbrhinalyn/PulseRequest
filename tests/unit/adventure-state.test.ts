@@ -26,7 +26,7 @@ describe('adventure progression', () => {
     const state = initialAdventure();
     expect(state.unlocked).toBe(0);
     expect(state.puzzle.levelIndex).toBe(0);
-    for (const index of [-1, 0, 1, 2, NaN, 0.5]) {
+    for (const index of [-1, 0, 1, 2, 3, NaN, 0.5]) {
       expect(selectLevel(state, index)).toBe(state);
     }
   });
@@ -67,5 +67,50 @@ describe('adventure progression', () => {
     expect(temple.puzzle.levelIndex).toBe(2);
     expect(temple.puzzle.phase).toBe('ready');
     expect(temple.puzzle.activated).toEqual([]);
+  });
+
+  it('unlocks the gateway only at the temple portal and completes at the final portal', () => {
+    const temple = selectLevel(finish(selectLevel(finish(), 1)), 2);
+    const templeActions: PuzzleAction[] = [
+      'start',
+      'right',
+      'interact',
+      'left',
+      'interact',
+      'right',
+      'right',
+      'interact',
+      'right',
+    ];
+    const atTempleExit = templeActions.reduce(play, temple);
+    expect(atTempleExit.completed).toBe(false);
+    expect(selectLevel(atTempleExit, 3)).toBe(atTempleExit);
+    const templeComplete = play(atTempleExit, 'interact');
+    expect(templeComplete.unlocked).toBe(3);
+    expect(templeComplete.completed).toBe(false);
+    const gateway = selectLevel(templeComplete, 3);
+    const gatewayActions: PuzzleAction[] = [
+      'start',
+      'interact',
+      'right',
+      'right',
+      'interact',
+      'left',
+      'interact',
+      'right',
+      'right',
+    ];
+    const atGateway = gatewayActions.reduce(play, gateway);
+    expect(atGateway.puzzle.position).toBe('exit');
+    expect(atGateway.completed).toBe(false);
+    const complete = play(atGateway, 'interact');
+    expect(complete.completed).toBe(true);
+    expect(complete.unlocked).toBe(3);
+    expect(selectLevel(complete, 4)).toBe(complete);
+    expect(play(complete, 'reset').completed).toBe(true);
+    expect(play(complete, 'start').unlocked).toBe(3);
+    expect(selectLevel(complete, 0).completed).toBe(true);
+    expect(initialAdventure().completed).toBe(false);
+    expect(initialAdventure().unlocked).toBe(0);
   });
 });

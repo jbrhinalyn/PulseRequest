@@ -45,6 +45,7 @@ export function transition(
 ): PuzzleState {
   const level = LEVELS[state.levelIndex];
   const sequence = level.sequence;
+  const gateway = level.setting === 'gateway';
   const instruction = 'Activate the crystal on each ' + level.place + '.';
   if (action === 'reset') {
     return initialPuzzle(state.levelIndex);
@@ -71,29 +72,45 @@ export function transition(
         : {
             ...state,
             message: sequence
-              ? 'Solve the rune sequence first.'
+              ? gateway
+                ? 'Align the constellations first.'
+                : 'Solve the rune sequence first.'
               : 'Activate all three crystals first.',
           };
     }
     const current = level.locations.find((item) => item.id === state.position)!;
     if (sequence) {
       if (allCrystalsActive(state)) {
-        return { ...state, message: 'The rune sequence is already solved.' };
+        return {
+          ...state,
+          message: gateway
+            ? 'The constellations are already aligned.'
+            : 'The rune sequence is already solved.',
+        };
       }
       if (sequence[state.activated.length] !== state.position) {
         return {
           ...state,
           activated: [],
-          message: 'Incorrect sequence. Try again from the first rune.',
+          message: gateway
+            ? 'Incorrect alignment. Try again from the first constellation.'
+            : 'Incorrect sequence. Try again from the first rune.',
         };
       }
       const next: PuzzleState = {
         ...state,
         activated: [...state.activated, state.position],
-        message: current.label + ' rune activated.',
+        message:
+          current.label +
+          (gateway ? ' constellation aligned.' : ' rune activated.'),
       };
       return allCrystalsActive(next)
-        ? { ...next, message: 'Runes aligned. The temple gate is open.' }
+        ? {
+            ...next,
+            message: gateway
+              ? 'Constellations aligned. The celestial gateway is open.'
+              : 'Runes aligned. The temple gate is open.',
+          }
         : next;
     }
     if (state.activated.includes(state.position)) {
@@ -124,7 +141,9 @@ export function transition(
     return {
       ...state,
       message: sequence
-        ? 'Exit locked. Solve the rune sequence.'
+        ? gateway
+          ? 'Exit locked. Align the constellations.'
+          : 'Exit locked. Solve the rune sequence.'
         : 'Exit locked. Activate all three crystals.',
     };
   }

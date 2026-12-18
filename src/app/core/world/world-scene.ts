@@ -35,7 +35,7 @@ export class WorldScene {
   private readonly materials = new Set<Material>();
   private readonly crystals = new Map<
     IslandId,
-    Mesh<BufferGeometry, MeshStandardMaterial>
+    Mesh<BufferGeometry, MeshStandardMaterial>[]
   >();
   private readonly inactiveCrystal: MeshStandardMaterial;
   private readonly activeCrystal: MeshStandardMaterial;
@@ -50,7 +50,14 @@ export class WorldScene {
   constructor(readonly level: LevelDefinition = LEVELS[0]) {
     const forest = level.setting === 'forest';
     const temple = level.setting === 'temple';
-    const sky = temple ? 0x252134 : forest ? 0x102c24 : 0x081b2c;
+    const gateway = level.setting === 'gateway';
+    const sky = gateway
+      ? 0x10112f
+      : temple
+        ? 0x252134
+        : forest
+          ? 0x102c24
+          : 0x081b2c;
     this.scene.background = new Color(sky);
     this.scene.fog = new Fog(sky, 15, 34);
     this.camera.position.set(8, 7, 13);
@@ -60,10 +67,10 @@ export class WorldScene {
     this.scene.add(this.light, key, this.floating);
 
     const stone = this.material(
-      temple ? 0x554c48 : forest ? 0x294b32 : 0x365968,
+      gateway ? 0x171b42 : temple ? 0x554c48 : forest ? 0x294b32 : 0x365968,
     );
     const grass = this.material(
-      temple ? 0xa28b70 : forest ? 0x547747 : 0x28766e,
+      gateway ? 0x6667a8 : temple ? 0xa28b70 : forest ? 0x547747 : 0x28766e,
     );
     this.inactiveCrystal = this.material(0x8edfd7);
     this.activeCrystal = this.material(0xffd78a);
@@ -79,21 +86,28 @@ export class WorldScene {
     this.scene.add(ground);
 
     const platform = this.geometry(new CylinderGeometry(1.05, 0.85, 0.5, 6));
-    const gem = temple ? null : this.geometry(new IcosahedronGeometry(0.48, 0));
-    for (const { id, x, z } of level.locations) {
+    const gem =
+      temple || gateway
+        ? null
+        : this.geometry(new IcosahedronGeometry(0.48, 0));
+    for (const { id, x, z, stars } of level.locations) {
       if (id === 'exit') {
         continue;
       }
       const island = new Mesh(platform, grass);
       island.position.set(x, 0, z);
       this.scene.add(island);
+      if (gateway && stars) {
+        this.buildConstellation(id, x, z, stars);
+        continue;
+      }
       const shape = gem ?? this.runeGeometry(id);
       const marker = new Mesh(shape, this.inactiveCrystal);
       marker.name = (temple ? 'rune-' : 'crystal-') + id;
       if (temple) {
         marker.rotation.x = Math.PI / 2;
       }
-      this.crystals.set(id, marker);
+      this.crystals.set(id, [marker]);
       marker.position.set(x, 0.95, z);
       this.floating.add(marker);
     }
@@ -104,7 +118,7 @@ export class WorldScene {
     this.scene.add(exit);
 
     this.bridgeMaterial = this.material(
-      temple ? 0xb49b79 : forest ? 0x8b8059 : 0x579c91,
+      gateway ? 0x7686ce : temple ? 0xb49b79 : forest ? 0x8b8059 : 0x579c91,
     );
     this.bridgeMaterial.emissive.setHex(0x20554a);
     const plank = this.geometry(new BoxGeometry(0.28, 0.24, 1));
@@ -138,8 +152,70 @@ export class WorldScene {
       this.buildForest();
     } else if (temple) {
       this.buildTemple();
+    } else if (gateway) {
+      this.buildGateway();
     }
     this.applyPuzzle(initialPuzzle(LEVELS.indexOf(level)));
+  }
+
+  private buildConstellation(
+    id: IslandId,
+    x: number,
+    z: number,
+    count: number,
+  ): void {
+    const group = new Group();
+    group.name = 'constellation-' + id;
+    group.position.set(x, 1.15, z);
+    const geometry = this.geometry(new IcosahedronGeometry(0.16, 0));
+    const stars: Mesh<BufferGeometry, MeshStandardMaterial>[] = [];
+    for (let index = 0; index < count; index++) {
+      const angle = (index * 2 * Math.PI) / count;
+      const star = new Mesh(geometry, this.inactiveCrystal);
+      star.position.set(Math.cos(angle) * 0.55, Math.sin(angle) * 0.55, 0);
+      group.add(star);
+      stars.push(star);
+    }
+    this.crystals.set(id, stars);
+    this.floating.add(group);
+  }
+
+  private buildGateway(): void {
+    const stars = new Group();
+    stars.name = 'celestial-starfield';
+    const starGeometry = this.geometry(new IcosahedronGeometry(0.065, 0));
+    const starlight = this.material(0xc2ceff);
+    starlight.emissive.setHex(0x495fbd);
+    for (let i = 0; i < 36; i++) {
+      const star = new Mesh(starGeometry, starlight);
+      star.position.set(
+        -7 + (i % 12) * 1.3,
+        1 + (i % 3) * 1.5,
+        -6 - Math.floor(i / 12),
+      );
+      stars.add(star);
+    }
+    this.scene.add(stars);
+
+    const end = this.level.locations[this.level.locations.length - 1];
+    const frameMaterial = this.material(0xada8ef);
+    frameMaterial.emissive.setHex(0x332966);
+    const frame = new Mesh(
+      this.geometry(new TorusGeometry(1.13, 0.075, 8, 32)),
+      frameMaterial,
+    );
+    frame.name = 'celestial-gateway-frame';
+    frame.position.set(end.x, 1.23, end.z - 0.25);
+    this.scene.add(frame);
+
+    const seal = new Mesh(
+      this.geometry(new IcosahedronGeometry(0.64, 0)),
+      this.material(0x5c538e),
+    );
+    seal.position.copy(frame.position);
+    this.gate.name = 'celestial-gateway-seal';
+    this.gate.add(seal);
+    this.scene.add(this.gate);
   }
 
   private runeGeometry(id: IslandId): BufferGeometry {
@@ -215,10 +291,13 @@ export class WorldScene {
     this.gate.visible = !open;
     this.portalMaterial.color.setHex(open ? 0xa5f0e3 : 0x52636e);
     this.portalMaterial.emissive.setHex(open ? 0x28766e : 0x000000);
-    for (const [id, crystal] of this.crystals) {
-      crystal.material = state.activated.includes(id)
+    for (const [id, markers] of this.crystals) {
+      const material = state.activated.includes(id)
         ? this.activeCrystal
         : this.inactiveCrystal;
+      for (const marker of markers) {
+        marker.material = material;
+      }
     }
   }
 
@@ -234,7 +313,7 @@ export class WorldScene {
     this.light.intensity = motion.light;
     this.bridgeMaterial.emissiveIntensity = 1 + motion.lift;
     this.canopy.rotation.z = motion.lift * 0.025;
-    if (this.level.setting === 'temple') {
+    if (this.level.setting === 'temple' || this.level.setting === 'gateway') {
       this.activeCrystal.emissiveIntensity = 1 + motion.lift;
     }
   }
