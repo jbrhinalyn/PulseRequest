@@ -26,7 +26,7 @@ import { idleSignalState, SignalEngine } from './core/signals/signal-engine';
           Project status
         </button>
         <div id="details" [hidden]="!showDetails()">
-          <p>Rhythm Bridge and Living Forest</p>
+          <p>Three adventure levels</p>
           <p>Mode: {{ session.mode }} · Camera disabled</p>
           <p data-testid="signal-status" role="status">
             {{ simulationStatus() }}

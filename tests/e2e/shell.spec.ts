@@ -1,4 +1,5 @@
 import { test, expect, _electron as electron } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 
@@ -334,6 +335,110 @@ test('switches between procedural worlds in static 3D', async () => {
     await expect(status).toHaveText('3D preview · Static mode');
     await expect(canvas).toBeVisible();
     console.log('PQ06_FOREST_3D=PASS');
+  } finally {
+    await app.close();
+  }
+});
+
+async function reachTemple(page: Page): Promise<void> {
+  const temple = page.getByRole('button', { name: 'Forgotten Temple' });
+  const right = page.getByRole('button', { name: 'Move right' });
+  const activate = page.getByRole('button', { name: 'Activate crystal' });
+  for (let level = 0; level < 2; level++) {
+    await expect(temple).toBeDisabled();
+    await page.getByRole('button', { name: 'Start level' }).click();
+    for (let i = 0; i < 3; i++) {
+      await activate.click();
+      await right.click();
+    }
+    await expect(temple).toBeDisabled();
+    await page.getByRole('button', { name: 'Enter portal' }).click();
+    await page.getByRole('button', { name: 'Next level' }).click();
+  }
+  await expect(temple).toBeEnabled();
+  const heading = page.getByRole('heading', { name: 'Forgotten Temple' });
+  await expect(heading).toBeVisible();
+}
+
+test('solves the temple after a safe retry without WebGL', async () => {
+  const app = await electron.launch({
+    executablePath: electronExecutable,
+    args: ['--disable-webgl', '.'],
+  });
+  try {
+    const page = await app.firstWindow();
+    await reachTemple(page);
+    await expect(page.getByTestId('world-static')).toBeVisible();
+    await expect(page.getByTestId('rune-clue')).toContainText('3, 4, 6');
+    const progress = page.getByTestId('puzzle-progress');
+    const status = page.getByTestId('puzzle-status');
+    const portal = page.getByTestId('portal-status');
+    await page.getByRole('button', { name: 'Start level' }).click();
+    await page.keyboard.press('e');
+    await expect(status).toContainText('Incorrect sequence');
+    await expect(progress).toHaveText('Runes: 0 / 3');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('e');
+    await expect(progress).toHaveText('Runes: 1 / 3');
+    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('e');
+    await expect(progress).toHaveText('Runes: 2 / 3');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+    await expect(status).toContainText('Exit locked');
+    await expect(portal).toHaveText('Exit portal: Locked');
+    await page.getByRole('button', { name: 'Activate rune' }).click();
+    await expect(portal).toHaveText('Exit portal: Open');
+    await page.getByRole('button', { name: 'Move right' }).click();
+    await page.getByRole('button', { name: 'Enter portal' }).click();
+    await expect(status).toHaveText('Forgotten Temple complete!');
+    await page.getByRole('button', { name: 'Replay level' }).click();
+    await expect(progress).toHaveText('Runes: 0 / 3');
+    await expect(portal).toHaveText('Exit portal: Locked');
+    console.log('PQ07_TEMPLE_SEQUENCE=PASS');
+  } finally {
+    await app.close();
+  }
+});
+
+test('renders temple progression and replay in static 3D', async () => {
+  const app = await electron.launch({
+    executablePath: electronExecutable,
+    args: ['--use-gl=angle', '--use-angle=swiftshader', '.'],
+  });
+  try {
+    const page = await app.firstWindow();
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await reachTemple(page);
+    await expect(page.getByTestId('world-status')).toHaveText(
+      '3D preview · Static mode',
+    );
+    const canvas = page.locator('.world-viewport canvas');
+    await expect(canvas).toBeVisible();
+    await page.getByRole('button', { name: 'Start level' }).click();
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('e');
+    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('e');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+    const before = await canvas.screenshot();
+    await page.keyboard.press('e');
+    await expect(page.getByTestId('portal-status')).toHaveText(
+      'Exit portal: Open',
+    );
+    await expect
+      .poll(async () => !(await canvas.screenshot()).equals(before))
+      .toBe(true);
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('e');
+    await expect(page.getByTestId('level-phase')).toHaveText('Level: complete');
+    await page.getByRole('button', { name: 'Replay level' }).click();
+    await expect(page.getByTestId('portal-status')).toHaveText(
+      'Exit portal: Locked',
+    );
+    console.log('PQ07_TEMPLE_3D=PASS');
   } finally {
     await app.close();
   }

@@ -49,7 +49,8 @@ export class WorldScene {
 
   constructor(readonly level: LevelDefinition = LEVELS[0]) {
     const forest = level.setting === 'forest';
-    const sky = forest ? 0x102c24 : 0x081b2c;
+    const temple = level.setting === 'temple';
+    const sky = temple ? 0x252134 : forest ? 0x102c24 : 0x081b2c;
     this.scene.background = new Color(sky);
     this.scene.fog = new Fog(sky, 15, 34);
     this.camera.position.set(8, 7, 13);
@@ -58,8 +59,12 @@ export class WorldScene {
     key.position.set(4, 8, 5);
     this.scene.add(this.light, key, this.floating);
 
-    const stone = this.material(forest ? 0x294b32 : 0x365968);
-    const grass = this.material(forest ? 0x547747 : 0x28766e);
+    const stone = this.material(
+      temple ? 0x554c48 : forest ? 0x294b32 : 0x365968,
+    );
+    const grass = this.material(
+      temple ? 0xa28b70 : forest ? 0x547747 : 0x28766e,
+    );
     this.inactiveCrystal = this.material(0x8edfd7);
     this.activeCrystal = this.material(0xffd78a);
     this.activeCrystal.emissive.setHex(0x553000);
@@ -70,11 +75,11 @@ export class WorldScene {
     this.player.name = 'puzzle-player';
     this.scene.add(this.player);
     const ground = new Mesh(this.geometry(new BoxGeometry(14, 0.3, 14)), stone);
-    ground.position.y = forest ? -0.4 : -2.2;
+    ground.position.y = forest || temple ? -0.4 : -2.2;
     this.scene.add(ground);
 
     const platform = this.geometry(new CylinderGeometry(1.05, 0.85, 0.5, 6));
-    const gem = this.geometry(new IcosahedronGeometry(0.48, 0));
+    const gem = temple ? null : this.geometry(new IcosahedronGeometry(0.48, 0));
     for (const { id, x, z } of level.locations) {
       if (id === 'exit') {
         continue;
@@ -82,8 +87,12 @@ export class WorldScene {
       const island = new Mesh(platform, grass);
       island.position.set(x, 0, z);
       this.scene.add(island);
-      const marker = new Mesh(gem, this.inactiveCrystal);
-      marker.name = 'crystal-' + id;
+      const shape = gem ?? this.runeGeometry(id);
+      const marker = new Mesh(shape, this.inactiveCrystal);
+      marker.name = (temple ? 'rune-' : 'crystal-') + id;
+      if (temple) {
+        marker.rotation.x = Math.PI / 2;
+      }
       this.crystals.set(id, marker);
       marker.position.set(x, 0.95, z);
       this.floating.add(marker);
@@ -94,7 +103,9 @@ export class WorldScene {
     exit.position.set(end.x, 0, end.z);
     this.scene.add(exit);
 
-    this.bridgeMaterial = this.material(forest ? 0x8b8059 : 0x579c91);
+    this.bridgeMaterial = this.material(
+      temple ? 0xb49b79 : forest ? 0x8b8059 : 0x579c91,
+    );
     this.bridgeMaterial.emissive.setHex(0x20554a);
     const plank = this.geometry(new BoxGeometry(0.28, 0.24, 1));
     for (let index = 0; index < level.locations.length - 1; index++) {
@@ -125,8 +136,43 @@ export class WorldScene {
     this.scene.add(portal);
     if (forest) {
       this.buildForest();
+    } else if (temple) {
+      this.buildTemple();
     }
     this.applyPuzzle(initialPuzzle(LEVELS.indexOf(level)));
+  }
+
+  private runeGeometry(id: IslandId): BufferGeometry {
+    const sides = id === 'center' ? 3 : id === 'west' ? 4 : 6;
+    return this.geometry(new CylinderGeometry(0.48, 0.48, 0.16, sides));
+  }
+
+  private buildTemple(): void {
+    const stone = this.material(0x9a856e);
+    const column = this.geometry(new CylinderGeometry(0.25, 0.32, 2.7, 8));
+    const ruins = new Group();
+    ruins.name = 'temple-columns';
+    for (const x of [-3.8, -1.2, 1.4, 4, 6.2]) {
+      const pillar = new Mesh(column, stone);
+      pillar.position.set(x, 1.35, -2.7);
+      ruins.add(pillar);
+    }
+    const lintel = new Mesh(
+      this.geometry(new BoxGeometry(10.6, 0.36, 0.65)),
+      stone,
+    );
+    lintel.position.set(1.2, 2.85, -2.7);
+    ruins.add(lintel);
+    this.scene.add(ruins);
+    const end = this.level.locations[this.level.locations.length - 1];
+    const door = new Mesh(
+      this.geometry(new BoxGeometry(1.15, 1.75, 0.18)),
+      stone,
+    );
+    door.position.set(end.x, 1.12, end.z - 0.25);
+    this.gate.name = 'temple-gate';
+    this.gate.add(door);
+    this.scene.add(this.gate);
   }
 
   private buildForest(): void {
@@ -188,6 +234,9 @@ export class WorldScene {
     this.light.intensity = motion.light;
     this.bridgeMaterial.emissiveIntensity = 1 + motion.lift;
     this.canopy.rotation.z = motion.lift * 0.025;
+    if (this.level.setting === 'temple') {
+      this.activeCrystal.emissiveIntensity = 1 + motion.lift;
+    }
   }
 
   dispose(): void {

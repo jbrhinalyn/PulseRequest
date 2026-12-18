@@ -93,6 +93,40 @@ describe('world scene', () => {
     expect(world.scene.children).toHaveLength(0);
   });
 
+  it('renders distinct temple runes and resets the gate and glow', () => {
+    const world = new WorldScene(LEVELS[2]);
+    const gate = world.scene.getObjectByName('temple-gate')!;
+    const rune = world.scene.getObjectByName('rune-center') as Mesh;
+    const square = world.scene.getObjectByName('rune-west') as Mesh;
+    const hexagon = world.scene.getObjectByName('rune-east') as Mesh;
+    expect(rune.geometry).not.toBe(square.geometry);
+    expect(rune.geometry).not.toBe(hexagon.geometry);
+    expect(gate.visible).toBe(true);
+    const inactive = rune.material;
+    let state = transition(initialPuzzle(2), 'start');
+    state = transition(state, 'right');
+    state = transition(state, 'interact');
+    world.applyPuzzle(state);
+    expect(rune.material).not.toBe(inactive);
+    const active = rune.material as MeshStandardMaterial;
+    world.apply({ lift: 0.2, light: 1 });
+    expect(active.emissiveIntensity).toBe(1.2);
+    world.apply({ lift: 0, light: 1 });
+    expect(active.emissiveIntensity).toBe(1);
+    state = transition(state, 'left');
+    state = transition(state, 'interact');
+    state = transition(state, 'right');
+    state = transition(state, 'right');
+    state = transition(state, 'interact');
+    world.applyPuzzle(state);
+    expect(gate.visible).toBe(false);
+    world.applyPuzzle(initialPuzzle(2));
+    expect(gate.visible).toBe(true);
+    expect(rune.material).toBe(inactive);
+    world.dispose();
+    expect(world.scene.children).toHaveLength(0);
+  });
+
   it('disposes every shared geometry and material exactly once', () => {
     const world = new WorldScene();
     world.applyPuzzle(

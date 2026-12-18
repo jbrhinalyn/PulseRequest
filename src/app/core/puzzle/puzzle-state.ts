@@ -24,6 +24,13 @@ export function initialPuzzle(levelIndex = 0): PuzzleState {
 }
 
 export function allCrystalsActive(state: PuzzleState): boolean {
+  const sequence = LEVELS[state.levelIndex].sequence;
+  if (sequence) {
+    return (
+      state.activated.length === sequence.length &&
+      sequence.every((id, index) => state.activated[index] === id)
+    );
+  }
   return ISLANDS.every((island) => state.activated.includes(island.id));
 }
 
@@ -37,6 +44,8 @@ export function transition(
   action: PuzzleAction,
 ): PuzzleState {
   const level = LEVELS[state.levelIndex];
+  const sequence = level.sequence;
+  const instruction = 'Activate the crystal on each ' + level.place + '.';
   if (action === 'reset') {
     return initialPuzzle(state.levelIndex);
   }
@@ -44,7 +53,7 @@ export function transition(
     return {
       ...initialPuzzle(state.levelIndex),
       phase: 'playing',
-      message: 'Activate the crystal on each ' + level.place + '.',
+      message: level.clue ?? instruction,
     };
   }
   if (state.phase !== 'playing' || action === 'start') {
@@ -59,9 +68,34 @@ export function transition(
             phase: 'complete',
             message: level.title + ' complete!',
           }
-        : { ...state, message: 'Activate all three crystals first.' };
+        : {
+            ...state,
+            message: sequence
+              ? 'Solve the rune sequence first.'
+              : 'Activate all three crystals first.',
+          };
     }
     const current = level.locations.find((item) => item.id === state.position)!;
+    if (sequence) {
+      if (allCrystalsActive(state)) {
+        return { ...state, message: 'The rune sequence is already solved.' };
+      }
+      if (sequence[state.activated.length] !== state.position) {
+        return {
+          ...state,
+          activated: [],
+          message: 'Incorrect sequence. Try again from the first rune.',
+        };
+      }
+      const next: PuzzleState = {
+        ...state,
+        activated: [...state.activated, state.position],
+        message: current.label + ' rune activated.',
+      };
+      return allCrystalsActive(next)
+        ? { ...next, message: 'Runes aligned. The temple gate is open.' }
+        : next;
+    }
     if (state.activated.includes(state.position)) {
       return { ...state, message: 'This crystal is already active.' };
     }
@@ -87,7 +121,12 @@ export function transition(
     return { ...state, message: 'Boundary reached. Choose another direction.' };
   }
   if (destination.id === 'exit' && !allCrystalsActive(state)) {
-    return { ...state, message: 'Exit locked. Activate all three crystals.' };
+    return {
+      ...state,
+      message: sequence
+        ? 'Exit locked. Solve the rune sequence.'
+        : 'Exit locked. Activate all three crystals.',
+    };
   }
   return {
     ...state,
