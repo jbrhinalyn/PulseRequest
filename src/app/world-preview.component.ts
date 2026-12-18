@@ -82,7 +82,13 @@ import { WorldScene } from './core/world/world-scene';
       >
         <h3 id="puzzle-title">{{ puzzleTitle() }}</h3>
         @if (level().clue) {
-          <p data-testid="rune-clue">{{ level().clue }}</p>
+          <p
+            [attr.data-testid]="
+              level().setting === 'gateway' ? 'constellation-clue' : 'rune-clue'
+            "
+          >
+            {{ level().clue }}
+          </p>
         }
         <p id="puzzle-help">
           Focus this area and use Left/Right arrows or A/D to move, and E to
@@ -96,6 +102,24 @@ import { WorldScene } from './core/world/world-scene';
         @if (puzzle().phase === 'complete' && canContinue()) {
           <button type="button" (click)="nextLevel(); puzzleControls.focus()">
             Next level
+          </button>
+        }
+        @if (
+          adventure().completed &&
+          puzzle().phase === 'complete' &&
+          !canContinue()
+        ) {
+          <div role="status" data-testid="adventure-complete">
+            <h4>Adventure complete!</h4>
+            <p>
+              You restored all four worlds and opened the Celestial Gateway.
+            </p>
+          </div>
+          <button
+            type="button"
+            (click)="replayAdventure(); puzzleControls.focus()"
+          >
+            Replay adventure
           </button>
         }
         <p data-testid="level-phase">Level: {{ puzzle().phase }}</p>
@@ -155,10 +179,19 @@ export class WorldPreviewComponent implements AfterViewInit {
   protected readonly puzzle = computed(() => this.adventure().puzzle);
   protected readonly level = computed(() => LEVELS[this.puzzle().levelIndex]);
   protected readonly puzzleTitle = computed(() =>
-    this.level().sequence ? 'Rune puzzle' : 'Crystal puzzle',
+    this.level().setting === 'gateway'
+      ? 'Constellation puzzle'
+      : this.level().sequence
+        ? 'Rune puzzle'
+        : 'Crystal puzzle',
   );
   protected readonly progressText = computed(() => {
-    const label = this.level().sequence ? 'Runes' : 'Crystals';
+    const label =
+      this.level().setting === 'gateway'
+        ? 'Constellations'
+        : this.level().sequence
+          ? 'Runes'
+          : 'Crystals';
     const count = this.puzzle().activated.length;
     return label + ': ' + count + ' / ' + this.islands().length;
   });
@@ -166,7 +199,11 @@ export class WorldPreviewComponent implements AfterViewInit {
     if (this.puzzle().position === 'exit') {
       return 'Enter portal';
     }
-    return this.level().sequence ? 'Activate rune' : 'Activate crystal';
+    return this.level().setting === 'gateway'
+      ? 'Align constellation'
+      : this.level().sequence
+        ? 'Activate rune'
+        : 'Activate crystal';
   });
   protected readonly islands = computed(() =>
     this.level()
@@ -234,6 +271,10 @@ export class WorldPreviewComponent implements AfterViewInit {
 
   protected chooseLevel(index: number): void {
     this.adventure.update((state) => selectLevel(state, index));
+  }
+
+  protected replayAdventure(): void {
+    this.adventure.set(initialAdventure());
   }
 
   protected nextLevel(): void {

@@ -10,10 +10,11 @@ import {
 export interface AdventureState {
   readonly puzzle: PuzzleState;
   readonly unlocked: number;
+  readonly completed: boolean;
 }
 
 export function initialAdventure(): AdventureState {
-  return { puzzle: initialPuzzle(), unlocked: 0 };
+  return { puzzle: initialPuzzle(), unlocked: 0, completed: false };
 }
 
 export function play(
@@ -27,7 +28,13 @@ export function play(
         Math.min(puzzle.levelIndex + 1, LEVELS.length - 1),
       )
     : state.unlocked;
-  return { puzzle, unlocked };
+  return {
+    puzzle,
+    unlocked,
+    completed:
+      state.completed ||
+      (isComplete(puzzle) && puzzle.levelIndex === LEVELS.length - 1),
+  };
 }
 
 export function selectLevel(

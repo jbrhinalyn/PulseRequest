@@ -443,3 +443,160 @@ test('renders temple progression and replay in static 3D', async () => {
     await app.close();
   }
 });
+
+async function reachGateway(page: Page): Promise<void> {
+  await reachTemple(page);
+  const gateway = page.getByRole('button', { name: 'Celestial Gateway' });
+  await expect(gateway).toBeDisabled();
+  await page.getByRole('button', { name: 'Start level' }).click();
+  for (const key of [
+    'ArrowRight',
+    'e',
+    'ArrowLeft',
+    'e',
+    'ArrowRight',
+    'ArrowRight',
+    'e',
+    'ArrowRight',
+  ]) {
+    await page.keyboard.press(key);
+  }
+  await expect(gateway).toBeDisabled();
+  await page.keyboard.press('e');
+  await expect(gateway).toBeEnabled();
+  await page.getByRole('button', { name: 'Next level' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Celestial Gateway' }),
+  ).toBeVisible();
+}
+
+test('completes the adventure and replays with WebGL disabled', async () => {
+  const app = await electron.launch({
+    executablePath: electronExecutable,
+    args: ['--disable-webgl', '.'],
+  });
+  try {
+    const page = await app.firstWindow();
+    await reachGateway(page);
+    await expect(page.getByTestId('world-static')).toBeVisible();
+    await expect(page.getByTestId('constellation-clue')).toContainText(
+      '2, 3, 5',
+    );
+    await page.getByRole('button', { name: 'Project status' }).click();
+    await page.getByRole('button', { name: 'Pause simulation' }).click();
+    await page.getByRole('button', { name: 'Start level' }).click();
+    const align = page.getByRole('button', { name: 'Align constellation' });
+    const progress = page.getByTestId('puzzle-progress');
+    const status = page.getByTestId('puzzle-status');
+    const portal = page.getByTestId('portal-status');
+    const phase = page.getByTestId('level-phase');
+    const complete = page.getByTestId('adventure-complete');
+    const right = page.getByRole('button', { name: 'Move right' });
+    await align.click();
+    await right.click();
+    await align.click();
+    await expect(status).toContainText('Incorrect alignment');
+    await expect(progress).toHaveText('Constellations: 0 / 3');
+    await right.click();
+    await right.click();
+    await expect(portal).toHaveText('Exit portal: Locked');
+    await expect(status).toContainText('Exit locked');
+    await page.getByRole('region', { name: 'Constellation puzzle' }).focus();
+    for (const key of [
+      'ArrowLeft',
+      'ArrowLeft',
+      'e',
+      'ArrowRight',
+      'ArrowRight',
+      'e',
+      'ArrowLeft',
+      'e',
+    ]) {
+      await page.keyboard.press(key);
+    }
+    await expect(progress).toHaveText('Constellations: 3 / 3');
+    await expect(portal).toHaveText('Exit portal: Open');
+    await expect(complete).toHaveCount(0);
+    await right.click();
+    await right.click();
+    await expect(phase).toHaveText('Level: playing');
+    await page.getByRole('button', { name: 'Enter portal' }).click();
+    await expect(complete).toContainText('Adventure complete!');
+    await expect(page.getByRole('button', { name: 'Next level' })).toHaveCount(
+      0,
+    );
+    await page.getByRole('button', { name: 'Replay level' }).click();
+    await expect(complete).toHaveCount(0);
+    await expect(portal).toHaveText('Exit portal: Locked');
+    await expect(progress).toHaveText('Constellations: 0 / 3');
+    await expect(
+      page.getByRole('button', { name: 'Forgotten Temple' }),
+    ).toBeEnabled();
+    for (const key of [
+      'e',
+      'ArrowRight',
+      'ArrowRight',
+      'e',
+      'ArrowLeft',
+      'e',
+      'ArrowRight',
+      'ArrowRight',
+      'e',
+    ]) {
+      await page.keyboard.press(key);
+    }
+    await expect(complete).toBeVisible();
+    await page.getByRole('button', { name: 'Replay adventure' }).click();
+    await expect(
+      page.getByRole('heading', { name: 'Rhythm Bridge' }),
+    ).toBeVisible();
+    await expect(phase).toHaveText('Level: ready');
+    await expect(
+      page.getByRole('button', { name: 'Celestial Gateway' }),
+    ).toBeDisabled();
+    await expect(complete).toHaveCount(0);
+    console.log('PQ08_GATEWAY_FALLBACK=PASS');
+  } finally {
+    await app.close();
+  }
+});
+
+test('renders the gateway and final alignment in reduced-motion 3D', async () => {
+  const app = await electron.launch({
+    executablePath: electronExecutable,
+    args: ['--use-gl=angle', '--use-angle=swiftshader', '.'],
+  });
+  try {
+    const page = await app.firstWindow();
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await reachGateway(page);
+    await expect(page.getByTestId('world-status')).toHaveText(
+      '3D preview · Static mode',
+    );
+    const canvas = page.locator('.world-viewport canvas');
+    await expect(canvas).toBeVisible();
+    await page.getByRole('button', { name: 'Start level' }).click();
+    for (const key of ['e', 'ArrowRight', 'ArrowRight', 'e', 'ArrowLeft']) {
+      await page.keyboard.press(key);
+    }
+    const before = await canvas.screenshot();
+    await page.keyboard.press('e');
+    await expect(page.getByTestId('portal-status')).toHaveText(
+      'Exit portal: Open',
+    );
+    await expect
+      .poll(async () => !(await canvas.screenshot()).equals(before))
+      .toBe(true);
+    for (const key of ['ArrowRight', 'ArrowRight', 'e']) {
+      await page.keyboard.press(key);
+    }
+    await expect(page.getByTestId('adventure-complete')).toBeVisible();
+    await page.getByRole('button', { name: 'Replay level' }).click();
+    await expect(page.getByTestId('portal-status')).toHaveText(
+      'Exit portal: Locked',
+    );
+    console.log('PQ08_GATEWAY_3D=PASS');
+  } finally {
+    await app.close();
+  }
+});

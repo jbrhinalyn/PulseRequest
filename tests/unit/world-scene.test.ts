@@ -127,6 +127,55 @@ describe('world scene', () => {
     expect(world.scene.children).toHaveLength(0);
   });
 
+  it('renders distinct constellations and releases the gateway seal after alignment', () => {
+    const world = new WorldScene(LEVELS[3]);
+    const seal = world.scene.getObjectByName('celestial-gateway-seal')!;
+    const west = world.scene.getObjectByName('constellation-west')!;
+    const center = world.scene.getObjectByName('constellation-center')!;
+    const east = world.scene.getObjectByName('constellation-east')!;
+    const stars = world.scene.getObjectByName('celestial-starfield')!;
+    const frame = world.scene.getObjectByName('celestial-gateway-frame')!;
+    expect([
+      west.children.length,
+      center.children.length,
+      east.children.length,
+    ]).toEqual([2, 5, 3]);
+    expect(stars.children).toHaveLength(36);
+    expect(frame.visible).toBe(true);
+    expect(seal.visible).toBe(true);
+    const inactive = (west.children[0] as Mesh).material;
+    let state = transition(initialPuzzle(3), 'start');
+    state = transition(state, 'interact');
+    world.applyPuzzle(state);
+    const active = (west.children[0] as Mesh).material as MeshStandardMaterial;
+    expect(active).not.toBe(inactive);
+    for (const star of west.children) {
+      expect((star as Mesh).material).toBe(active);
+    }
+    world.apply({ lift: 0.2, light: 1 });
+    expect(active.emissiveIntensity).toBe(1.2);
+    world.apply({ lift: 0, light: 1 });
+    expect(active.emissiveIntensity).toBe(1);
+    state = transition(state, 'right');
+    state = transition(state, 'right');
+    state = transition(state, 'interact');
+    state = transition(state, 'left');
+    state = transition(state, 'interact');
+    world.applyPuzzle(state);
+    expect(seal.visible).toBe(false);
+    expect(world.scene.getObjectByName('exit-bridge')!.visible).toBe(true);
+    world.applyPuzzle(initialPuzzle(3));
+    expect(seal.visible).toBe(true);
+    expect((west.children[0] as Mesh).material).toBe(inactive);
+    const geometry = vi.spyOn((west.children[0] as Mesh).geometry, 'dispose');
+    const material = vi.spyOn(active, 'dispose');
+    world.dispose();
+    world.dispose();
+    expect(geometry).toHaveBeenCalledOnce();
+    expect(material).toHaveBeenCalledOnce();
+    expect(world.scene.children).toHaveLength(0);
+  });
+
   it('disposes every shared geometry and material exactly once', () => {
     const world = new WorldScene();
     world.applyPuzzle(
