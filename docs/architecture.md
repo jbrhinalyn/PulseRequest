@@ -2,7 +2,7 @@
 
 Angular renders the UI; Electron owns the window and lifecycle. TypeScript strict checking is enabled. A sandboxed preload exposes only a read-only session-info IPC method. The main process rejects permission requests, navigation, new windows and webviews, and validates IPC senders.
 
-PQ-01 intentionally contains no game engine, camera SDK, backend, database or authentication. PQ-02 introduces a signal-provider abstraction and synthetic signals; PQ-03 adds rendering; PQ-04/05 introduce puzzle mechanics and the first playable level.
+PQ-01 intentionally contains no game engine, camera SDK, backend, database or authentication. PQ-02 introduces a signal-provider abstraction and synthetic signals; PQ-03 adds rendering; PQ-04/05 introduce puzzle mechanics and the first playable level. PQ-06 through PQ-08 add the remaining adventure worlds.
 
 ## Synthetic signal engine (PQ-02)
 
@@ -39,6 +39,12 @@ An optional ordered sequence in the shared level definition adds rune puzzles wi
 ## Celestial Gateway (PQ-08)
 
 The final level uses a separate constellation sequence (2, 3, 5 stars), with visible star counts in the text labels and distinct procedural star clusters. Incorrect alignment clears the incomplete sequence without penalties. The shared reducer locks the exit until all constellations are aligned; entering its portal marks the adventure complete. Replay level and level navigation retain session unlocks and completion history, while Replay adventure starts a fresh in-memory session. The procedural starfield, gateway frame, glowing stars and seal are owned and disposed by the existing scene lifecycle. Existing synthetic illumination remains cosmetic; reduced-motion and WebGL-unavailable modes support the same untimed actions. No new dependencies, storage, timing, physiological scoring or permissions are introduced.
+
+## Professional UI/UX (PQ-09)
+
+A dismissible onboarding card explains the adventure, controls and simulation-only privacy model on first launch and can be reopened with How to play; dismissal and the sound toggle persist as local UI preferences in browser local storage, with graceful in-memory fallback when storage is unavailable. The shell adds a sound toggle and the preview shows world progress (for example, World 2 of 4) and marks the active level with aria-current.
+
+Puzzle transitions map to procedural WebAudio cues through a pure resolver: movement, boundary bumps, activations, portal unlocks, sequence errors, locked exits, level completion, adventure completion and resets. The sound engine creates its AudioContext lazily inside the first user gesture, schedules short oscillator envelopes with no audio assets or network access, and stays silent while disabled or when audio is unavailable. Level headings re-render with a CSS entrance transition and level navigation moves focus to the puzzle controls; all motion is disabled under the system reduced-motion preference.
 
 ## Build and verification
 

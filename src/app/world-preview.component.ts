@@ -12,6 +12,8 @@ import {
 } from '@angular/core';
 import { WebGLRenderer } from 'three';
 import type { SignalState } from './core/signals/signal-engine';
+import { SoundEngine } from './core/audio/sound-engine';
+import { cueForTransition } from './core/audio/sound-cues';
 import { puzzleActionForKey } from './core/puzzle/puzzle-input';
 import {
   allCrystalsActive,
@@ -36,21 +38,31 @@ import { WorldScene } from './core/world/world-scene';
   standalone: true,
   template: `
     <section class="world-preview" aria-labelledby="world-preview-title">
-      <nav class="puzzle-actions" aria-label="Adventure levels">
+      <nav class="puzzle-actions level-nav" aria-label="Adventure levels">
         @for (item of levels; track item.id; let i = $index) {
           <button
             type="button"
             [disabled]="i > adventure().unlocked"
             [attr.aria-pressed]="puzzle().levelIndex === i"
+            [attr.aria-current]="puzzle().levelIndex === i ? 'step' : null"
             (click)="chooseLevel(i)"
           >
             {{ item.title }}
           </button>
         }
       </nav>
-      <p class="eyebrow">LEVEL {{ level().number }}</p>
-      <h2 id="world-preview-title">{{ level().title }}</h2>
-      <p>{{ level().description }}</p>
+      <p class="adventure-progress" data-testid="adventure-progress">
+        World {{ puzzle().levelIndex + 1 }} of {{ levels.length }}
+      </p>
+      @for (lvl of [level()]; track lvl.id) {
+        <div class="level-heading">
+          <p class="eyebrow">LEVEL {{ lvl.number }}</p>
+          <h2 id="world-preview-title" #levelHeading tabindex="-1">
+            {{ lvl.title }}
+          </h2>
+          <p>{{ lvl.description }}</p>
+        </div>
+      }
       <div class="world-viewport" #viewport>
         <canvas #canvas aria-hidden="true" [hidden]="!available()"></canvas>
         @if (!available()) {
@@ -63,7 +75,7 @@ import { WorldScene } from './core/world/world-scene';
       <p role="status" data-testid="world-status">{{ status() }}</p>
       <button
         type="button"
-        (click)="staticRequested.set(!staticRequested())"
+        (click)="toggleStatic()"
         [attr.aria-pressed]="staticRequested()"
       >
         Static preview
@@ -170,6 +182,10 @@ import { WorldScene } from './core/world/world-scene';
 })
 export class WorldPreviewComponent implements AfterViewInit {
   readonly state = input.required<SignalState>();
+  readonly soundEnabled = input(true);
+  private readonly audio = new SoundEngine(undefined, () =>
+    this.soundEnabled(),
+  );
   private readonly canvas =
     viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
   private readonly viewport =
@@ -227,6 +243,10 @@ export class WorldPreviewComponent implements AfterViewInit {
   protected readonly staticRequested = signal(false);
   protected readonly status = signal('Static preview');
   private readonly systemReduced = signal(false);
+  private readonly levelHeading =
+    viewChild<ElementRef<HTMLHeadingElement>>('levelHeading');
+  private readonly puzzleSection =
+    viewChild<ElementRef<HTMLElement>>('puzzleControls');
   private renderer: WebGLRenderer | null = null;
   private world: WorldScene | null = null;
   private motion = NEUTRAL_MOTION;
@@ -266,15 +286,41 @@ export class WorldPreviewComponent implements AfterViewInit {
   }
 
   protected act(action: PuzzleAction): void {
+    const before = this.adventure();
     this.adventure.update((state) => play(state, action));
+    const after = this.adventure();
+    const cue =
+      after.completed && !before.completed
+        ? 'adventure'
+        : cueForTransition(before.puzzle, after.puzzle, action);
+    if (cue !== null) {
+      this.audio.cue(cue);
+    }
   }
 
   protected chooseLevel(index: number): void {
     this.adventure.update((state) => selectLevel(state, index));
+    this.audio.cue('ui');
+    this.focusPuzzle();
   }
 
   protected replayAdventure(): void {
     this.adventure.set(initialAdventure());
+    this.audio.cue('reset');
+    this.focusPuzzle();
+  }
+
+  protected toggleStatic(): void {
+    this.staticRequested.update((value) => !value);
+    this.audio.cue('ui');
+  }
+
+  focusLevelHeading(): void {
+    this.levelHeading()?.nativeElement.focus();
+  }
+
+  private focusPuzzle(): void {
+    this.puzzleSection()?.nativeElement.focus();
   }
 
   protected nextLevel(): void {
@@ -430,6 +476,7 @@ export class WorldPreviewComponent implements AfterViewInit {
       'webglcontextlost',
       this.onContextLost,
     );
+    this.audio.dispose();
     this.releaseGraphics();
   }
 }
