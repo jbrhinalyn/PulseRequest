@@ -600,3 +600,90 @@ test('renders the gateway and final alignment in reduced-motion 3D', async () =>
     await app.close();
   }
 });
+
+test('guides first launch and exposes sound and progress controls', async () => {
+  const app = await electron.launch({
+    executablePath: electronExecutable,
+    args: ['--disable-webgl', '.'],
+  });
+  try {
+    const page = await app.firstWindow();
+    await page.evaluate(() => window.localStorage.clear());
+    await page.reload();
+    const onboarding = page.getByTestId('onboarding');
+    await expect(onboarding).toBeVisible();
+    await expect(page.getByTestId('adventure-progress')).toHaveText(
+      'World 1 of 4',
+    );
+    const sound = page.getByTestId('sound-toggle');
+    await expect(sound).toHaveAttribute('aria-pressed', 'true');
+    await sound.click();
+    await expect(sound).toHaveAttribute('aria-pressed', 'false');
+    await expect(sound).toHaveText('Sound off');
+    await sound.click();
+    await expect(sound).toHaveAttribute('aria-pressed', 'true');
+    await page.getByTestId('begin-adventure').click();
+    await expect(onboarding).toHaveCount(0);
+    await expect(
+      page.getByRole('heading', { name: 'Rhythm Bridge' }),
+    ).toBeFocused();
+    await page.reload();
+    await expect(page.getByTestId('onboarding')).toHaveCount(0);
+    await page.getByRole('button', { name: 'How to play' }).click();
+    await expect(onboarding).toBeVisible();
+    await expect(onboarding).toBeFocused();
+    await page.getByTestId('begin-adventure').click();
+    await expect(onboarding).toHaveCount(0);
+    console.log('PQ09_ONBOARDING=PASS');
+  } finally {
+    await app.close();
+  }
+});
+
+test('animates level changes and keeps audio controls live', async () => {
+  const app = await electron.launch({
+    executablePath: electronExecutable,
+    args: ['--use-gl=angle', '--use-angle=swiftshader', '.'],
+  });
+  try {
+    const page = await app.firstWindow();
+    await page.evaluate(() => window.localStorage.clear());
+    await page.reload();
+    await page.getByTestId('begin-adventure').click();
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    const sound = page.getByTestId('sound-toggle');
+    await expect(sound).toHaveAttribute('aria-pressed', 'true');
+    await page.getByRole('button', { name: 'Start level' }).click();
+    for (let i = 0; i < 3; i++) {
+      await page.getByRole('button', { name: 'Activate crystal' }).click();
+      await page.getByRole('button', { name: 'Move right' }).click();
+    }
+    await page.getByRole('button', { name: 'Enter portal' }).click();
+    await page.getByRole('button', { name: 'Next level' }).click();
+    await expect(page.locator('.level-heading')).toHaveCSS(
+      'animation-name',
+      'level-in',
+    );
+    const forest = page.getByRole('button', { name: 'Living Forest' });
+    await expect(forest).toHaveAttribute('aria-current', 'step');
+    await expect(page.locator('.puzzle-controls')).toBeFocused();
+    await sound.click();
+    await expect(sound).toHaveAttribute('aria-pressed', 'false');
+    await page.getByRole('button', { name: 'Start level' }).click();
+    await page.getByRole('button', { name: 'Activate crystal' }).click();
+    await expect(page.getByTestId('puzzle-progress')).toHaveText(
+      'Crystals: 1 / 3',
+    );
+    await sound.click();
+    await expect(sound).toHaveAttribute('aria-pressed', 'true');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.getByRole('button', { name: 'Rhythm Bridge' }).click();
+    await expect(page.locator('.level-heading')).toHaveCSS(
+      'animation-name',
+      'none',
+    );
+    console.log('PQ09_UI_UX=PASS');
+  } finally {
+    await app.close();
+  }
+});

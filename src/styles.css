@@ -24,6 +24,15 @@ header {
   justify-content: space-between;
   gap: 1rem;
 }
+.shell-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.shell-nav button {
+  padding: 0.5rem 0.9rem;
+  font-size: 0.9rem;
+}
 .brand,
 .eyebrow {
   color: #94e5db;
@@ -62,9 +71,49 @@ button {
   font-weight: 700;
   cursor: pointer;
 }
+button:hover:not(:disabled) {
+  background: #c2f7ea;
+}
+button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+button[aria-pressed='true'] {
+  background: #2e6e78;
+  color: #e9f5f5;
+}
 button:focus-visible {
   outline: 3px solid white;
   outline-offset: 4px;
+}
+.onboarding {
+  max-width: 52rem;
+  margin-block: 0.5rem 2rem;
+  padding: clamp(1.25rem, 3vw, 2rem);
+  border: 1px solid #416b77;
+  border-radius: 0.75rem;
+  background: linear-gradient(135deg, #0f2c3d, #123240 60%, #0d2836);
+  box-shadow: 0 1.5rem 3rem rgb(0 0 0 / 35%);
+}
+.onboarding h2 {
+  margin-top: 0.25rem;
+}
+.onboarding-points {
+  padding-inline-start: 1.4rem;
+  line-height: 1.8;
+  color: #cfe4e6;
+}
+.onboarding:focus {
+  outline: none;
+}
+.adventure-progress {
+  color: #94e5db;
+  letter-spacing: 0.08em;
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  margin-block: 0.5rem 0.25rem;
+}
+.level-heading h2:focus {
+  outline: none;
 }
 footer {
   color: #b4cbd0;
@@ -124,4 +173,31 @@ footer {
 .puzzle-actions button:disabled {
   opacity: 0.55;
   cursor: not-allowed;
+}
+.level-nav button[aria-current='step'] {
+  background: #17424c;
+  color: #a5f0e3;
+  box-shadow: inset 0 -2px 0 #a5f0e3;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .level-heading,
+  .onboarding {
+    animation: level-in 0.45s ease-out both;
+  }
+  button {
+    transition:
+      background-color 0.15s ease,
+      transform 0.1s ease;
+  }
+  @keyframes level-in {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
 }
