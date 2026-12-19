@@ -608,6 +608,7 @@ test('guides first launch and exposes sound and progress controls', async () => 
   });
   try {
     const page = await app.firstWindow();
+    await expect(page.getByTestId('sound-toggle')).toBeVisible();
     await page.evaluate(() => window.localStorage.clear());
     await page.reload();
     const onboarding = page.getByTestId('onboarding');
@@ -647,6 +648,7 @@ test('animates level changes and keeps audio controls live', async () => {
   });
   try {
     const page = await app.firstWindow();
+    await expect(page.getByTestId('sound-toggle')).toBeVisible();
     await page.evaluate(() => window.localStorage.clear());
     await page.reload();
     await page.getByTestId('begin-adventure').click();
