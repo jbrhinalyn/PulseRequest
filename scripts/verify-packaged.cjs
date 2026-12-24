@@ -14,6 +14,7 @@ const path = require('node:path');
 const root = path.join(__dirname, '..');
 const release = path.join(root, 'release');
 const shotsDir = path.join(release, 'screenshots');
+const version = require(path.join(root, 'package.json')).version;
 
 let failures = 0;
 function assert(condition, message) {
@@ -230,14 +231,20 @@ async function verifyFallback(exePath) {
 }
 
 (async () => {
-  const appImage = path.join(release, 'pulsequest-0.1.0-linux-x86_64.AppImage');
-  const deb = path.join(release, 'pulsequest-0.1.0-linux-amd64.deb');
+  const appImage = path.join(
+    release,
+    `pulsequest-${version}-linux-x86_64.AppImage`,
+  );
+  const deb = path.join(release, `pulsequest-${version}-linux-amd64.deb`);
+  const winZip = path.join(release, `pulsequest-${version}-win-x64.zip`);
   const unpacked = path.join(release, 'linux-unpacked', 'pulsequest');
-  for (const f of [appImage, deb, unpacked]) {
+  for (const f of [appImage, deb, winZip, unpacked]) {
     assert(fs.existsSync(f), `missing artifact: ${f}`);
   }
   if (failures) throw new Error('artifacts missing');
-  for (const f of [appImage, deb]) {
+  // The Windows zip is verified for existence and integrity only;
+  // Windows runtime acceptance is not claimed.
+  for (const f of [appImage, deb, winZip]) {
     console.log(
       `${path.basename(f)} ${fs.statSync(f).size} sha256:${sha256(f)}`,
     );

@@ -39,7 +39,8 @@ Checks: `npm run format`, `npm run lint`, `npm test` (unit), and — after build
 npm run build              # Angular production bundle in dist/pulsequest
 npm run pack               # unpacked app directory in release/linux-unpacked
 npm run package:linux      # AppImage + .deb into release/
-npm run package:win        # Windows portable zip into release/ (NSIS needs Wine)
+npm run package:win        # Windows portable zip into release/
+npm run package:win:nsis   # optional NSIS installer; requires Wine or a Windows host
 npm run verify:packaged    # launches packaged binaries and asserts runtime safeguards
 ```
 
