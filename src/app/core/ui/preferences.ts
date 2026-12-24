@@ -2,11 +2,13 @@
 export interface UiPreferences {
   readonly onboarded: boolean;
   readonly sound: boolean;
+  readonly reduceMotion: boolean;
 }
 
 export const DEFAULT_PREFERENCES: UiPreferences = Object.freeze({
   onboarded: false,
   sound: true,
+  reduceMotion: false,
 });
 
 const STORAGE_KEY = 'pulsequest.preferences';
@@ -46,6 +48,10 @@ export function loadPreferences(
         typeof record['sound'] === 'boolean'
           ? record['sound']
           : DEFAULT_PREFERENCES.sound,
+      reduceMotion:
+        typeof record['reduceMotion'] === 'boolean'
+          ? record['reduceMotion']
+          : DEFAULT_PREFERENCES.reduceMotion,
     };
   } catch {
     return DEFAULT_PREFERENCES;

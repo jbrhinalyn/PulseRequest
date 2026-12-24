@@ -85,6 +85,7 @@ import { WorldScene } from './core/world/world-scene';
         limit.
       </p>
       <section
+        id="puzzle-controls"
         class="puzzle-controls"
         aria-labelledby="puzzle-title"
         aria-describedby="puzzle-help"
@@ -183,6 +184,7 @@ import { WorldScene } from './core/world/world-scene';
 export class WorldPreviewComponent implements AfterViewInit {
   readonly state = input.required<SignalState>();
   readonly soundEnabled = input(true);
+  readonly reduceMotion = input(false);
   private readonly audio = new SoundEngine(undefined, () =>
     this.soundEnabled(),
   );
@@ -243,6 +245,9 @@ export class WorldPreviewComponent implements AfterViewInit {
   protected readonly staticRequested = signal(false);
   protected readonly status = signal('Static preview');
   private readonly systemReduced = signal(false);
+  private readonly reducedEffective = computed(
+    () => this.systemReduced() || this.reduceMotion() || this.staticRequested(),
+  );
   private readonly levelHeading =
     viewChild<ElementRef<HTMLHeadingElement>>('levelHeading');
   private readonly puzzleSection =
@@ -265,7 +270,7 @@ export class WorldPreviewComponent implements AfterViewInit {
       const state = this.state();
       const level = this.level();
       const puzzle = this.puzzle();
-      const reduced = this.systemReduced() || this.staticRequested();
+      const reduced = this.reducedEffective();
       if (this.available()) {
         if (this.world?.level !== level) {
           try {
@@ -319,6 +324,10 @@ export class WorldPreviewComponent implements AfterViewInit {
     this.levelHeading()?.nativeElement.focus();
   }
 
+  focusPuzzleControls(): void {
+    this.focusPuzzle();
+  }
+
   private focusPuzzle(): void {
     this.puzzleSection()?.nativeElement.focus();
   }
@@ -366,7 +375,7 @@ export class WorldPreviewComponent implements AfterViewInit {
       this.observer = new ResizeObserver(this.onResize);
       this.observer.observe(this.viewport().nativeElement);
       this.onResize();
-      this.update(this.state(), this.systemReduced() || this.staticRequested());
+      this.update(this.state(), this.reducedEffective());
     } catch {
       this.fail();
     }
@@ -378,7 +387,7 @@ export class WorldPreviewComponent implements AfterViewInit {
 
   private readonly onVisibility = (): void => {
     if (this.available()) {
-      this.update(this.state(), this.systemReduced() || this.staticRequested());
+      this.update(this.state(), this.reducedEffective());
     }
   };
 
@@ -428,7 +437,7 @@ export class WorldPreviewComponent implements AfterViewInit {
   }
 
   private draw(delta: number): void {
-    const reduced = this.systemReduced() || this.staticRequested();
+    const reduced = this.reducedEffective();
     if (reduced || document.hidden || this.state().sample === null) {
       this.update(this.state(), reduced);
       return;

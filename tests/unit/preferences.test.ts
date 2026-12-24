@@ -25,10 +25,14 @@ describe('UI preferences', () => {
 
   it('round-trips saved preferences', () => {
     const storage = memoryStorage();
-    savePreferences({ onboarded: true, sound: false }, storage);
+    savePreferences(
+      { onboarded: true, sound: false, reduceMotion: true },
+      storage,
+    );
     expect(loadPreferences(storage)).toEqual({
       onboarded: true,
       sound: false,
+      reduceMotion: true,
     });
   });
 
@@ -47,6 +51,7 @@ describe('UI preferences', () => {
       expect(prefs.onboarded).toBe(false);
       if (raw === '{"sound":false}') {
         expect(prefs.sound).toBe(false);
+        expect(prefs.reduceMotion).toBe(false);
       } else {
         expect(prefs).toEqual(DEFAULT_PREFERENCES);
       }
@@ -64,7 +69,30 @@ describe('UI preferences', () => {
     };
     expect(loadPreferences(throwing)).toEqual(DEFAULT_PREFERENCES);
     expect(() =>
-      savePreferences({ onboarded: true, sound: true }, throwing),
+      savePreferences(
+        { onboarded: true, sound: true, reduceMotion: false },
+        throwing,
+      ),
     ).not.toThrow();
+  });
+
+  it('persists only whitelisted boolean UI preferences', () => {
+    const storage = memoryStorage();
+    savePreferences(
+      { onboarded: true, sound: false, reduceMotion: true },
+      storage,
+    );
+    const raw = storage.data.get('pulsequest.preferences');
+    expect(raw).toBeDefined();
+    const parsed = JSON.parse(raw!) as Record<string, unknown>;
+    expect(Object.keys(parsed).sort()).toEqual([
+      'onboarded',
+      'reduceMotion',
+      'sound',
+    ]);
+    for (const value of Object.values(parsed)) {
+      expect(typeof value).toBe('boolean');
+    }
+    expect(storage.data.size).toBe(1);
   });
 });

@@ -20,13 +20,22 @@ import {
   selector: 'pq-root',
   standalone: true,
   imports: [WorldPreviewComponent],
+  host: { '(window:keydown)': 'onGlobalKey($event)' },
   template: `
-    <main class="shell">
+    <main class="shell" [class.reduce-motion]="reduceMotion()">
+      <a
+        class="skip-link"
+        href="#puzzle-controls"
+        (click)="skipToPuzzle($event)"
+        >Skip to puzzle controls</a
+      >
       <header>
         <span class="brand">PULSEQUEST</span
         ><span class="mode">Simulation mode</span>
         <nav class="shell-nav" aria-label="Application">
-          <button type="button" (click)="showHelp()">How to play</button>
+          <button type="button" (click)="showHelp()" #helpButton>
+            How to play
+          </button>
           <button
             type="button"
             (click)="toggleSound()"
@@ -35,15 +44,25 @@ import {
           >
             {{ soundOn() ? 'Sound on' : 'Sound off' }}
           </button>
+          <button
+            type="button"
+            (click)="toggleReducedMotion()"
+            [attr.aria-pressed]="reduceMotion()"
+            data-testid="motion-toggle"
+          >
+            Reduce motion
+          </button>
         </nav>
       </header>
       @if (showOnboarding()) {
         <section
           class="onboarding"
+          role="dialog"
           aria-labelledby="onboarding-title"
           tabindex="-1"
           #onboardingCard
           data-testid="onboarding"
+          (keydown.escape)="dismissOnboarding()"
         >
           <p class="eyebrow">WELCOME</p>
           <h2 id="onboarding-title">A puzzle adventure in four worlds</h2>
@@ -54,7 +73,7 @@ import {
           <ul class="onboarding-points">
             <li>
               Move with Left/Right arrows or A/D and interact with E — or use
-              the buttons.
+              the buttons. Press M to toggle sound.
             </li>
             <li>
               Activate every crystal, rune or constellation, then enter the
@@ -62,7 +81,11 @@ import {
             </li>
             <li>
               Synthetic signals animate the world. No camera, microphone or
-              account is needed.
+              account is needed, and nothing leaves this device.
+            </li>
+            <li>
+              Only your guide, sound and reduce-motion preferences are stored on
+              this device.
             </li>
           </ul>
           <button
@@ -87,7 +110,7 @@ import {
           Project status
         </button>
         <div id="details" [hidden]="!showDetails()">
-          <p>Three adventure levels</p>
+          <p>Four adventure worlds</p>
           <p>Mode: {{ session.mode }} · Camera disabled</p>
           <p data-testid="signal-status" role="status">
             {{ simulationStatus() }}
@@ -101,7 +124,11 @@ import {
           </button>
         </div>
       </section>
-      <pq-world-preview [state]="signalState()" [soundEnabled]="soundOn()" />
+      <pq-world-preview
+        [state]="signalState()"
+        [soundEnabled]="soundOn()"
+        [reduceMotion]="reduceMotion()"
+      />
       <footer>Local-first · No camera or account required</footer>
     </main>
   `,
@@ -115,6 +142,9 @@ export class AppComponent {
     () => !this.preferences().onboarded,
   );
   protected readonly soundOn = computed(() => this.preferences().sound);
+  protected readonly reduceMotion = computed(
+    () => this.preferences().reduceMotion,
+  );
   protected readonly simulationStatus = computed(() => {
     switch (this.signalState().mode) {
       case 'idle':
@@ -133,6 +163,8 @@ export class AppComponent {
   private readonly worldPreview = viewChild(WorldPreviewComponent);
   private readonly onboardingCard =
     viewChild<ElementRef<HTMLElement>>('onboardingCard');
+  private readonly helpButton =
+    viewChild<ElementRef<HTMLElement>>('helpButton');
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.engine.stop());
@@ -151,6 +183,31 @@ export class AppComponent {
     this.updatePreferences({ sound: !this.preferences().sound });
   }
 
+  protected toggleReducedMotion(): void {
+    this.updatePreferences({ reduceMotion: !this.preferences().reduceMotion });
+  }
+
+  protected onGlobalKey(event: KeyboardEvent): void {
+    if (
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.isComposing ||
+      event.defaultPrevented ||
+      event.repeat
+    ) {
+      return;
+    }
+    if (event.key.toLowerCase() === 'm') {
+      this.toggleSound();
+    }
+  }
+
+  protected skipToPuzzle(event: Event): void {
+    event.preventDefault();
+    this.worldPreview()?.focusPuzzleControls();
+  }
+
   protected showHelp(): void {
     this.updatePreferences({ onboarded: false });
     setTimeout(() => this.onboardingCard()?.nativeElement.focus(), 0);
@@ -159,6 +216,11 @@ export class AppComponent {
   protected beginAdventure(): void {
     this.updatePreferences({ onboarded: true });
     setTimeout(() => this.worldPreview()?.focusLevelHeading(), 0);
+  }
+
+  protected dismissOnboarding(): void {
+    this.updatePreferences({ onboarded: true });
+    setTimeout(() => this.helpButton()?.nativeElement.focus(), 0);
   }
 
   private updatePreferences(patch: Partial<UiPreferences>): void {
