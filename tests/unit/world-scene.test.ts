@@ -176,6 +176,49 @@ describe('world scene', () => {
     expect(world.scene.children).toHaveLength(0);
   });
 
+  it('reuses shared materials across repeated puzzle applications', () => {
+    const world = new WorldScene();
+    const west = world.scene.getObjectByName('crystal-west') as Mesh;
+    let state = transition(initialPuzzle(), 'start');
+    state = transition(state, 'interact');
+    for (let i = 0; i < 3; i++) {
+      world.applyPuzzle(state);
+    }
+    const activated = west.material;
+    world.applyPuzzle(initialPuzzle());
+    world.applyPuzzle(state);
+    expect(west.material).toBe(activated);
+    world.dispose();
+  });
+
+  it('releases resources across repeated level rebuild cycles', () => {
+    for (const level of [...LEVELS, LEVELS[0]]) {
+      const world = new WorldScene(level);
+      world.applyPuzzle(
+        transition(initialPuzzle(LEVELS.indexOf(level)), 'start'),
+      );
+      world.apply({ lift: 0.2, light: 1 });
+      const geometries = new Set<BufferGeometry>();
+      const materials = new Set<Material>();
+      world.scene.traverse((object) => {
+        if (object instanceof Mesh) {
+          geometries.add(object.geometry as BufferGeometry);
+          for (const material of [object.material].flat()) {
+            materials.add(material as Material);
+          }
+        }
+      });
+      const spies = [...geometries, ...materials].map((item) =>
+        vi.spyOn(item, 'dispose'),
+      );
+      world.dispose();
+      for (const spy of spies) {
+        expect(spy).toHaveBeenCalledOnce();
+      }
+      expect(world.scene.children).toHaveLength(0);
+    }
+  });
+
   it('disposes every shared geometry and material exactly once', () => {
     const world = new WorldScene();
     world.applyPuzzle(

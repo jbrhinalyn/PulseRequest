@@ -18,6 +18,7 @@ import { puzzleActionForKey } from './core/puzzle/puzzle-input';
 import {
   allCrystalsActive,
   type PuzzleAction,
+  type PuzzleState,
 } from './core/puzzle/puzzle-state';
 import {
   initialAdventure,
@@ -254,6 +255,7 @@ export class WorldPreviewComponent implements AfterViewInit {
     viewChild<ElementRef<HTMLElement>>('puzzleControls');
   private renderer: WebGLRenderer | null = null;
   private world: WorldScene | null = null;
+  private appliedPuzzle: PuzzleState | null = null;
   private motion = NEUTRAL_MOTION;
   private readonly loop = new FrameLoop(
     {
@@ -277,13 +279,17 @@ export class WorldPreviewComponent implements AfterViewInit {
             this.world?.dispose();
             this.world = new WorldScene(level);
             this.motion = NEUTRAL_MOTION;
+            this.appliedPuzzle = null;
             this.onResize();
           } catch {
             this.fail();
           }
         }
         if (this.available()) {
-          this.world?.applyPuzzle(puzzle);
+          if (this.appliedPuzzle !== puzzle) {
+            this.world?.applyPuzzle(puzzle);
+            this.appliedPuzzle = puzzle;
+          }
           this.update(state, reduced);
         }
       }
@@ -452,7 +458,6 @@ export class WorldPreviewComponent implements AfterViewInit {
 
   private render(): void {
     if (this.world && this.renderer) {
-      this.world.applyPuzzle(this.puzzle());
       this.world.apply(this.motion);
       this.renderer.render(this.world.scene, this.world.camera);
     }
