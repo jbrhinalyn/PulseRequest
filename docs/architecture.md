@@ -46,6 +46,10 @@ A dismissible onboarding card explains the adventure, controls and simulation-on
 
 Puzzle transitions map to procedural WebAudio cues through a pure resolver: movement, boundary bumps, activations, portal unlocks, sequence errors, locked exits, level completion, adventure completion and resets. The sound engine creates its AudioContext lazily inside the first user gesture, schedules short oscillator envelopes with no audio assets or network access, and stays silent while disabled or when audio is unavailable. Level headings re-render with a CSS entrance transition and level navigation moves focus to the puzzle controls; all motion is disabled under the system reduced-motion preference.
 
+## Privacy and accessibility (PQ-10)
+
+Privacy posture is verified rather than changed: synthetic samples remain in-memory animation inputs (the engine keeps only the latest sample), storage holds only the whitelisted boolean UI preferences, and device APIs, network access and navigation stay blocked by the sandboxed renderer, CSP and existing permission handlers. The welcome guide is now a labelled dialog that dismisses with Escape and returns focus to its trigger. A persisted Reduce motion preference supplements the system media query and the Static preview toggle: it freezes the animation loop and disables decorative CSS transitions and entrance animations through a shell class. A skip link focuses the puzzle controls, and pressing M toggles sound anywhere without interfering with the A/D/E and arrow gameplay mappings. All confirmations — onboarding, status, progress and completion — remain available as text, so audio is never required.
+
 ## Build and verification
 
 GitHub Actions runs lint, unit tests, production build and an Electron smoke test on Ubuntu. CI installs dependencies using npm ci and the committed package-lock.json, checks formatting without rewriting source, and explicitly installs and verifies Electron before the desktop smoke test. No release packaging or deployment occurs in this milestone.
