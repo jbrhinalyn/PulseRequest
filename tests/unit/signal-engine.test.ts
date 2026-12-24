@@ -133,6 +133,19 @@ describe('signal engine', () => {
     });
   });
 
+  it('survives repeated start and stop cycles without leaking timers', () => {
+    for (let cycle = 0; cycle < 4; cycle++) {
+      engine.start();
+      vi.advanceTimersByTime(SAMPLE_INTERVAL_MS);
+      engine.stop();
+    }
+    expect(primary.start).toHaveBeenCalledTimes(4);
+    expect(primary.stop).toHaveBeenCalledTimes(4);
+    expect(fallback.stop).toHaveBeenCalledTimes(4);
+    expect(vi.getTimerCount()).toBe(0);
+    expect(publish).toHaveBeenLastCalledWith({ mode: 'idle', sample: null });
+  });
+
   it('uses fallback when primary start fails and still cleans up both', () => {
     vi.mocked(primary.start).mockImplementation(() => {
       throw new Error('start failed');
