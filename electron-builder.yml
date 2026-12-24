@@ -1,0 +1,27 @@
+appId: io.github.jbrhinalyn.pulserequest
+productName: PulseQuest — The Living World
+executableName: pulsequest
+directories:
+  output: release
+artifactName: ${name}-${version}-${os}-${arch}.${ext}
+asar: true
+electronLanguages:
+  - en-US
+files:
+  - electron/**
+  - dist/pulsequest/**
+  - '!**/*.map'
+linux:
+  category: Game
+  maintainer: jbrhinalyn <https://github.com/jbrhinalyn/PulseRequest>
+  target:
+    - AppImage
+    - deb
+win:
+  target: nsis
+  signAndEditExecutable: false
+nsis:
+  oneClick: true
+  allowElevation: false
+  perMachine: false
+  packElevateHelper: false

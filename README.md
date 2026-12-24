@@ -2,20 +2,73 @@
 
 A local-first, accessible desktop puzzle adventure. Independent portfolio project.
 
-## Development
+Guide a pulse of light through four procedural worlds — Rhythm Bridge, Living Forest, Forgotten Temple and Celestial Gateway. Each world asks for three activations in the right places, ends at a portal and unlocks the next. The temple and gateway add ordered sequences (runes by side count, constellations by star count) with an on-screen clue; mistakes reset only the current sequence, never progress. Gameplay is untimed and driven entirely by keyboard or native buttons; a synthetic signal engine animates the scenery but never affects progression.
 
-Requires Node.js 22.12+ (22.x recommended) and npm.
+## Technology stack
+
+Angular 21 (zoneless signals), Three.js, Electron 45, TypeScript strict. No backend, database, accounts or network use at runtime.
+
+## Supported desktop platforms
+
+| Platform    | Artifact       | Status                                                      |
+| ----------- | -------------- | ----------------------------------------------------------- |
+| Linux x64   | AppImage       | Built and runtime-verified locally                          |
+| Linux x64   | .deb package   | Built and runtime-verified locally (extracted payload)      |
+| Windows x64 | Portable zip   | Built; runtime not verified on Windows                      |
+| Windows x64 | NSIS installer | Requires Wine or a Windows build host; not produced locally |
+| macOS       | —              | Deferred; no macOS build environment                        |
+
+## Prerequisites
+
+Node.js 22.12+ (22.x recommended) and npm.
+
+## Local development
 
 ```sh
 npm ci
 npm run build
-npm start
+npm start            # launches the packaged-style Electron app from source
+npm run dev          # renderer-only dev server on 127.0.0.1
 ```
 
-For renderer-only development: `npm run dev`.
+Checks: `npm run format`, `npm run lint`, `npm test` (unit), and — after building — `npm run test:e2e` (Electron desktop tests; on headless Linux use `xvfb-run -a npm run test:e2e`).
 
-Run `npm run lint`, `npm test` and `npm run test:e2e` after building. On headless Linux use `xvfb-run -a npm run test:e2e`. Use `npm run format` to format source files.
+## Production build and packaging
 
-The application uses synthetic mode only; it does not acquire camera data. Open Project status to inspect, pause or resume the synthetic signal stream. The living world preview uses Three.js with a virtual camera and locally generated geometry. Use Static preview to disable animation; the system reduced-motion preference is also respected. A text alternative remains available when WebGL cannot initialize. Level 01, Rhythm Bridge, is playable: select Start level, move between islands using Left/Right or A/D, and activate each crystal with E or the equivalent buttons. Once all three crystals are active, cross the final bridge and enter the exit portal using E or Enter portal. Replay level starts a fresh session. Gameplay is untimed and independent of synthetic animation and WebGL availability. Complete Rhythm Bridge to unlock Level 02, Living Forest. Explore Fern, Willow and Moon groves, activate their crystals and enter the forest exit. Complete Living Forest to unlock Level 03, Forgotten Temple. Read the clue, activate triangle, square and hexagon runes in order, and enter the temple portal. An incorrect rune clears the current sequence without a penalty or time limit. Complete Forgotten Temple to unlock Level 04, Celestial Gateway. Align the constellations from fewest to most stars (2, 3, 5), then enter the gateway to finish the adventure. Replay level retains unlocks; Replay adventure starts fresh from Rhythm Bridge. Use the level buttons to revisit unlocked levels; switching starts the selected level fresh. Unlocks remain in memory for this session only. No backend or credentials are required. A welcome guide appears on first launch and can be reopened with How to play; it explains the controls and the simulation-only privacy model, and dismisses with Begin adventure or Escape. Procedural sound effects are generated with WebAudio, can be toggled with the Sound control or the M key, and respect the system reduced-motion preference for all transitions. A Reduce motion control freezes all decorative animation and persists as a local preference; a skip link jumps straight to the puzzle controls for keyboard users.
+```sh
+npm run build              # Angular production bundle in dist/pulsequest
+npm run pack               # unpacked app directory in release/linux-unpacked
+npm run package:linux      # AppImage + .deb into release/
+npm run package:win        # Windows portable zip into release/ (NSIS needs Wine)
+npm run verify:packaged    # launches packaged binaries and asserts runtime safeguards
+```
 
-See [architecture](docs/architecture.md), [privacy](PRIVACY.md) and [roadmap #1](https://github.com/jbrhinalyn/PulseRequest/issues/1).
+Artifacts are written to the git-ignored `release/` directory and are not committed or published. Installers are unsigned: operating systems may show a standard unknown-publisher or security prompt — use your normal judgment for unsigned applications; do not disable OS security features.
+
+### Install and launch (Linux)
+
+- AppImage: `chmod +x pulsequest-*-x86_64.AppImage && ./pulsequest-*-x86_64.AppImage`
+- Debian/Ubuntu: `sudo dpkg -i pulsequest-*-amd64.deb`, then launch `pulsequest` from the menu or PATH. Uninstall with `sudo apt remove pulsequest`.
+- Windows: unzip `pulsequest-*-win-x64.zip` and run `pulsequest.exe` (unverified on Windows).
+
+## Controls and accessibility
+
+- Move: `Left`/`Right` arrows or `A`/`D`. Interact: `E` or the on-screen buttons. `M` toggles sound anywhere.
+- Reduce motion: shell toggle, persisted; the system `prefers-reduced-motion` setting and the Static preview toggle are also honored.
+- All status, progress and completion is available as text; audio cues are optional. A text-only fallback appears when WebGL is unavailable.
+
+## Privacy
+
+Simulation-only. No camera, microphone, network, telemetry or account. Only three UI preferences persist in local storage. See [PRIVACY.md](PRIVACY.md).
+
+## Troubleshooting
+
+- Blank preview or "3D rendering unavailable": WebGL could not initialize (GPU/driver). The app remains fully playable in the text fallback.
+- Linux sandbox error on some kernels (uncommon): install the .deb, which sets up the chrome-sandbox helper correctly, or check your distribution's Electron guidance.
+- Wayland compositors: the app runs under XWayland; use `--ozone-platform=wayland` if your environment supports it.
+
+## Current limitations
+
+Unsigned artifacts; default Electron icon (no approved icon assets exist); Windows builds are unverified on a real Windows environment; no macOS build; performance figures in [architecture.md](docs/architecture.md) are single-machine measurements, not certification.
+
+See [architecture](docs/architecture.md), [privacy](PRIVACY.md), [demo guide](docs/demo.md) and [roadmap #1](https://github.com/jbrhinalyn/PulseRequest/issues/1).

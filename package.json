@@ -2,10 +2,16 @@
   "name": "pulsequest",
   "version": "0.1.0",
   "private": true,
+  "author": "jbrhinalyn",
   "description": "Local-first desktop puzzle adventure",
   "main": "electron/main.cjs",
   "engines": {
     "node": ">=22.12.0 <23"
+  },
+  "overrides": {
+    "app-builder-lib": {
+      "tar": "8.1.9"
+    }
   },
   "scripts": {
     "dev": "ng serve --host 127.0.0.1",
@@ -15,28 +21,32 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "pack": "npm run build && electron-builder --dir",
+    "package:linux": "npm run build && electron-builder --linux AppImage deb",
+    "package:win": "npm run build && electron-builder --win nsis",
+    "verify:packaged": "node scripts/verify-packaged.cjs"
   },
-  "dependencies": {
+  "dependencies": {},
+  "devDependencies": {
+    "@angular/build": "21.2.0",
     "@angular/common": "21.2.0",
     "@angular/compiler": "21.2.0",
     "@angular/core": "21.2.0",
     "@angular/platform-browser": "21.2.0",
-    "rxjs": "7.8.2",
-    "three": "0.187.0",
-    "tslib": "2.8.1"
-  },
-  "devDependencies": {
-    "@angular/build": "21.2.0",
     "@angular/cli": "21.2.0",
     "@angular/compiler-cli": "21.2.0",
     "@eslint/js": "9.39.1",
     "@playwright/test": "1.51.1",
     "@types/three": "0.187.0",
     "electron": "45.8.1",
+    "electron-builder": "^26.18.1",
     "eslint": "9.39.1",
     "globals": "16.5.0",
     "prettier": "3.6.2",
+    "rxjs": "7.8.2",
+    "three": "0.187.0",
+    "tslib": "2.8.1",
     "typescript": "5.9.3",
     "typescript-eslint": "8.48.0",
     "vitest": "4.0.15"
