@@ -1,7 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  DirectionalLight,
+  HemisphereLight,
   Mesh,
+  Vector3,
   type BufferGeometry,
+  type Color,
   type Material,
   type MeshStandardMaterial,
 } from 'three';
@@ -11,6 +15,7 @@ import {
 } from '../../src/app/core/puzzle/puzzle-state';
 import { LEVELS } from '../../src/app/core/puzzle/levels';
 import { WorldScene } from '../../src/app/core/world/world-scene';
+import { NEUTRAL_MOTION } from '../../src/app/core/world/world-motion';
 
 describe('world scene', () => {
   it('has a virtual camera and updates its projection on resize', () => {
@@ -174,6 +179,167 @@ describe('world scene', () => {
     expect(geometry).toHaveBeenCalledOnce();
     expect(material).toHaveBeenCalledOnce();
     expect(world.scene.children).toHaveLength(0);
+  });
+
+  it('applies a distinct lighting and atmosphere palette per world', () => {
+    const signatures = LEVELS.map((level) => {
+      const world = new WorldScene(level);
+      const lights = {
+        hemi: [] as string[],
+        directional: [] as string[],
+      };
+      world.scene.traverse((object) => {
+        if (object instanceof HemisphereLight) {
+          lights.hemi.push(
+            object.color.getHexString() + object.groundColor.getHexString(),
+          );
+        }
+        if (object instanceof DirectionalLight) {
+          lights.directional.push(object.color.getHexString());
+        }
+      });
+      const signature = {
+        background: (world.scene.background as Color).getHex(),
+        hemi: lights.hemi,
+        directional: lights.directional,
+      };
+      world.dispose();
+      return signature;
+    });
+    expect(new Set(signatures.map((s) => s.background)).size).toBe(4);
+    expect(new Set(signatures.map((s) => s.hemi.join())).size).toBe(4);
+    expect(new Set(signatures.map((s) => s.directional.join())).size).toBe(4);
+    for (const signature of signatures) {
+      expect(signature.hemi).toHaveLength(1);
+      expect(signature.directional).toHaveLength(2);
+    }
+  });
+
+  it('builds world-specific environmental detail groups', () => {
+    const bridge = new WorldScene(LEVELS[0]);
+    expect(
+      bridge.scene.getObjectByName('bridge-undersides')!.children.length,
+    ).toBe(4);
+    expect(bridge.scene.getObjectByName('bridge-shards')!.parent).toBeDefined();
+    bridge.dispose();
+
+    const forest = new WorldScene(LEVELS[1]);
+    expect(
+      forest.scene.getObjectByName('forest-undergrowth')!.children.length,
+    ).toBeGreaterThan(0);
+    expect(
+      forest.scene.getObjectByName('forest-motes')!.children.length,
+    ).toBeGreaterThan(0);
+    forest.dispose();
+
+    const temple = new WorldScene(LEVELS[2]);
+    expect(temple.scene.getObjectByName('temple-inlays')!.children.length).toBe(
+      3,
+    );
+    expect(
+      temple.scene.getObjectByName('temple-columns')!.children.length,
+    ).toBeGreaterThan(6);
+    temple.dispose();
+
+    const gateway = new WorldScene(LEVELS[3]);
+    expect(
+      gateway.scene.getObjectByName('celestial-nebula')!.children.length,
+    ).toBe(5);
+    expect(
+      gateway.scene.getObjectByName('celestial-swirl')!.children.length,
+    ).toBeGreaterThan(0);
+    expect(
+      gateway.scene.getObjectByName('celestial-starfield')!.children.length,
+    ).toBe(36);
+    gateway.dispose();
+  });
+
+  it('keeps active and inactive crystal materials visually distinct', () => {
+    const probes = [
+      { active: 'crystal-west', idle: 'crystal-east', keys: ['interact'] },
+      { active: 'crystal-west', idle: 'crystal-east', keys: ['interact'] },
+      { active: 'rune-center', idle: 'rune-east', keys: ['right', 'interact'] },
+      {
+        active: 'constellation-west',
+        idle: 'constellation-east',
+        keys: ['interact'],
+      },
+    ];
+    for (const [index, level] of LEVELS.entries()) {
+      const probe = probes[index];
+      const world = new WorldScene(level);
+      const meshOf = (name: string): Mesh => {
+        const node = world.scene.getObjectByName(name)!;
+        return (node instanceof Mesh ? node : node.children[0]) as Mesh;
+      };
+      const idleMaterial = meshOf(probe.idle).material as MeshStandardMaterial;
+      expect(idleMaterial.emissive.getHex()).not.toBe(0x000000);
+      let state = transition(initialPuzzle(index), 'start');
+      for (const key of probe.keys) {
+        state = transition(state, key as 'interact' | 'right');
+      }
+      world.applyPuzzle(state);
+      const activeMaterial = meshOf(probe.active)
+        .material as MeshStandardMaterial;
+      expect(activeMaterial).not.toBe(idleMaterial);
+      expect(activeMaterial.color.getHex()).not.toBe(
+        idleMaterial.color.getHex(),
+      );
+      expect(activeMaterial.emissive.getHex()).not.toBe(0x000000);
+      world.dispose();
+    }
+  });
+
+  it('modulates hemisphere light around each world base intensity', () => {
+    const bases = [1, 1.05, 0.95, 1.1];
+    for (const [index, level] of LEVELS.entries()) {
+      const world = new WorldScene(level);
+      let hemi: HemisphereLight | undefined;
+      world.scene.traverse((object) => {
+        if (object instanceof HemisphereLight) {
+          hemi = object;
+        }
+      });
+      expect(hemi).toBeDefined();
+      world.apply(NEUTRAL_MOTION);
+      expect(hemi!.intensity).toBeCloseTo(bases[index]);
+      world.apply({ lift: 0, light: 1.2 });
+      expect(hemi!.intensity).toBeCloseTo(bases[index] * 1.2);
+      world.apply({ lift: 0, light: 0.8 });
+      expect(hemi!.intensity).toBeCloseTo(bases[index] * 0.8);
+      world.apply(NEUTRAL_MOTION);
+      expect(hemi!.intensity).toBeCloseTo(bases[index]);
+      world.dispose();
+    }
+  });
+
+  it('positions the celestial orbit at the portal without double transforms', () => {
+    const world = new WorldScene(LEVELS[3]);
+    const orbit = world.scene.getObjectByName('celestial-orbit')!;
+    const portal = world.scene.getObjectByName('exit-portal')!;
+    const position = new Vector3();
+    orbit.getWorldPosition(position);
+    expect(position.x).toBeCloseTo(portal.position.x);
+    expect(position.y).toBeCloseTo(portal.position.y);
+    expect(position.z).toBeCloseTo(portal.position.z);
+    world.dispose();
+  });
+
+  it('configures translucent nebula clouds without depth writes', () => {
+    const world = new WorldScene(LEVELS[3]);
+    const nebula = world.scene.getObjectByName('celestial-nebula')!;
+    expect(nebula.children.length).toBeGreaterThan(0);
+    const materials = new Set<MeshStandardMaterial>();
+    for (const child of nebula.children) {
+      const material = (child as Mesh).material as MeshStandardMaterial;
+      materials.add(material);
+      expect(material.transparent).toBe(true);
+      expect(material.opacity).toBeLessThan(1);
+      expect(material.depthWrite).toBe(false);
+    }
+    const spy = vi.spyOn([...materials][0], 'dispose');
+    world.dispose();
+    expect(spy).toHaveBeenCalledOnce();
   });
 
   it('reuses shared materials across repeated puzzle applications', () => {
