@@ -39,52 +39,60 @@ import { WorldScene } from './core/world/world-scene';
   standalone: true,
   template: `
     <section class="world-preview" aria-labelledby="world-preview-title">
-      <nav class="puzzle-actions level-nav" aria-label="Adventure levels">
-        @for (item of levels; track item.id; let i = $index) {
-          <button
-            type="button"
-            [disabled]="i > adventure().unlocked"
-            [attr.aria-pressed]="puzzle().levelIndex === i"
-            [attr.aria-current]="puzzle().levelIndex === i ? 'step' : null"
-            (click)="chooseLevel(i)"
-          >
-            {{ item.title }}
-          </button>
-        }
-      </nav>
-      <p class="adventure-progress" data-testid="adventure-progress">
-        World {{ puzzle().levelIndex + 1 }} of {{ levels.length }}
-      </p>
-      @for (lvl of [level()]; track lvl.id) {
-        <div class="level-heading">
-          <p class="eyebrow">LEVEL {{ lvl.number }}</p>
-          <h2 id="world-preview-title" #levelHeading tabindex="-1">
-            {{ lvl.title }}
-          </h2>
-          <p>{{ lvl.description }}</p>
-        </div>
-      }
-      <div class="world-viewport" #viewport>
-        <canvas #canvas aria-hidden="true" [hidden]="!available()"></canvas>
-        @if (!available()) {
-          <div class="world-static" data-testid="world-static">
-            <p>{{ level().fallback }}</p>
-            <p>Static preview · No graphics acceleration required.</p>
+      <div class="world-layout">
+        <aside class="world-sidebar">
+          <nav class="puzzle-actions level-nav" aria-label="Adventure levels">
+            @for (item of levels; track item.id; let i = $index) {
+              <button
+                type="button"
+                [disabled]="i > adventure().unlocked"
+                [attr.aria-pressed]="puzzle().levelIndex === i"
+                [attr.aria-current]="puzzle().levelIndex === i ? 'step' : null"
+                (click)="chooseLevel(i)"
+              >
+                {{ item.title }}
+              </button>
+            }
+          </nav>
+          <p class="adventure-progress" data-testid="adventure-progress">
+            World {{ puzzle().levelIndex + 1 }} of {{ levels.length }}
+          </p>
+          @for (lvl of [level()]; track lvl.id) {
+            <div class="level-heading">
+              <p class="eyebrow">LEVEL {{ lvl.number }}</p>
+              <h2 id="world-preview-title" #levelHeading tabindex="-1">
+                {{ lvl.title }}
+              </h2>
+              <p>{{ lvl.description }}</p>
+            </div>
+          }
+        </aside>
+        <div class="world-stage">
+          <div class="world-viewport" #viewport>
+            <canvas #canvas aria-hidden="true" [hidden]="!available()"></canvas>
+            @if (!available()) {
+              <div class="world-static" data-testid="world-static">
+                <p>{{ level().fallback }}</p>
+                <p>Static preview · No graphics acceleration required.</p>
+              </div>
+            }
           </div>
-        }
+          <div class="stage-bar">
+            <p role="status" data-testid="world-status">{{ status() }}</p>
+            <button
+              type="button"
+              (click)="toggleStatic()"
+              [attr.aria-pressed]="staticRequested()"
+            >
+              Static preview
+            </button>
+          </div>
+          <p class="world-note">
+            Synthetic signals animate the scene only. Puzzle actions have no
+            time limit.
+          </p>
+        </div>
       </div>
-      <p role="status" data-testid="world-status">{{ status() }}</p>
-      <button
-        type="button"
-        (click)="toggleStatic()"
-        [attr.aria-pressed]="staticRequested()"
-      >
-        Static preview
-      </button>
-      <p class="world-note">
-        Synthetic signals animate the scene only. Puzzle actions have no time
-        limit.
-      </p>
       <section
         id="puzzle-controls"
         class="puzzle-controls"
@@ -94,89 +102,102 @@ import { WorldScene } from './core/world/world-scene';
         #puzzleControls
         (keydown)="onPuzzleKey($event)"
       >
-        <h3 id="puzzle-title">{{ puzzleTitle() }}</h3>
-        @if (level().clue) {
-          <p
-            [attr.data-testid]="
-              level().setting === 'gateway' ? 'constellation-clue' : 'rune-clue'
-            "
-          >
-            {{ level().clue }}
-          </p>
-        }
-        <p id="puzzle-help">
-          Focus this area and use Left/Right arrows or A/D to move, and E to
-          interact. The buttons perform the same actions.
-        </p>
-        @if (puzzle().phase !== 'playing') {
-          <button type="button" (click)="act('start'); puzzleControls.focus()">
-            {{ puzzle().phase === 'complete' ? 'Replay level' : 'Start level' }}
-          </button>
-        }
-        @if (puzzle().phase === 'complete' && canContinue()) {
-          <button type="button" (click)="nextLevel(); puzzleControls.focus()">
-            Next level
-          </button>
-        }
-        @if (
-          adventure().completed &&
-          puzzle().phase === 'complete' &&
-          !canContinue()
-        ) {
-          <div role="status" data-testid="adventure-complete">
-            <h4>Adventure complete!</h4>
-            <p>
-              You restored all four worlds and opened the Celestial Gateway.
+        <div class="puzzle-main">
+          <h3 id="puzzle-title">{{ puzzleTitle() }}</h3>
+          @if (level().clue) {
+            <p
+              [attr.data-testid]="
+                level().setting === 'gateway'
+                  ? 'constellation-clue'
+                  : 'rune-clue'
+              "
+            >
+              {{ level().clue }}
             </p>
-          </div>
-          <button
-            type="button"
-            (click)="replayAdventure(); puzzleControls.focus()"
-          >
-            Replay adventure
-          </button>
-        }
-        <p data-testid="level-phase">Level: {{ puzzle().phase }}</p>
-        <p data-testid="puzzle-position">Location: {{ location() }}</p>
-        <p data-testid="puzzle-progress">{{ progressText() }}</p>
-        <p data-testid="portal-status">
-          Exit portal:
-          {{ portalOpen() ? 'Open' : 'Locked' }}
-        </p>
-        <ul class="puzzle-islands">
-          @for (island of islands(); track island.id) {
-            <li>
-              {{ island.label }}: {{ island.active ? 'Active' : 'Inactive' }}
-              @if (puzzle().position === island.id) {
-                (Current location)
-              }
-            </li>
           }
-        </ul>
-        <p role="status" data-testid="puzzle-status">{{ puzzle().message }}</p>
-        <div class="puzzle-actions">
-          <button
-            type="button"
-            (click)="act('left')"
-            [disabled]="puzzle().phase !== 'playing'"
-          >
-            Move left
-          </button>
-          <button
-            type="button"
-            (click)="act('right')"
-            [disabled]="puzzle().phase !== 'playing'"
-          >
-            Move right
-          </button>
-          <button
-            type="button"
-            (click)="act('interact')"
-            [disabled]="puzzle().phase !== 'playing'"
-          >
-            {{ interactionLabel() }}
-          </button>
-          <button type="button" (click)="act('reset')">Reset puzzle</button>
+          <p id="puzzle-help">
+            Focus this area and use Left/Right arrows or A/D to move, and E to
+            interact. The buttons perform the same actions.
+          </p>
+          @if (puzzle().phase !== 'playing') {
+            <button
+              type="button"
+              (click)="act('start'); puzzleControls.focus()"
+            >
+              {{
+                puzzle().phase === 'complete' ? 'Replay level' : 'Start level'
+              }}
+            </button>
+          }
+          @if (puzzle().phase === 'complete' && canContinue()) {
+            <button type="button" (click)="nextLevel(); puzzleControls.focus()">
+              Next level
+            </button>
+          }
+          @if (
+            adventure().completed &&
+            puzzle().phase === 'complete' &&
+            !canContinue()
+          ) {
+            <div role="status" data-testid="adventure-complete">
+              <h4>Adventure complete!</h4>
+              <p>
+                You restored all four worlds and opened the Celestial Gateway.
+              </p>
+            </div>
+            <button
+              type="button"
+              (click)="replayAdventure(); puzzleControls.focus()"
+            >
+              Replay adventure
+            </button>
+          }
+          <div class="puzzle-actions">
+            <button
+              type="button"
+              (click)="act('left')"
+              [disabled]="puzzle().phase !== 'playing'"
+            >
+              Move left
+            </button>
+            <button
+              type="button"
+              (click)="act('right')"
+              [disabled]="puzzle().phase !== 'playing'"
+            >
+              Move right
+            </button>
+            <button
+              type="button"
+              (click)="act('interact')"
+              [disabled]="puzzle().phase !== 'playing'"
+            >
+              {{ interactionLabel() }}
+            </button>
+            <button type="button" (click)="act('reset')">Reset puzzle</button>
+          </div>
+        </div>
+        <div class="puzzle-details">
+          <p data-testid="level-phase">Level: {{ puzzle().phase }}</p>
+          <p data-testid="puzzle-position">Location: {{ location() }}</p>
+          <p data-testid="puzzle-progress">{{ progressText() }}</p>
+          <p data-testid="portal-status">
+            Exit portal:
+            {{ portalOpen() ? 'Open' : 'Locked' }}
+          </p>
+          <ul class="puzzle-islands">
+            @for (island of islands(); track island.id) {
+              <li>
+                {{ island.label }}: {{ island.active ? 'Active' : 'Inactive' }}
+                @if (puzzle().position === island.id) {
+                  (Current location)
+                }
+              </li>
+            }
+          </ul>
+          <p role="status" data-testid="puzzle-status">
+            {{ puzzle().message }}
+          </p>
         </div>
       </section>
     </section>
