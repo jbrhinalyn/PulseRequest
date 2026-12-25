@@ -46,6 +46,8 @@ import { WorldScene } from './core/world/world-scene';
               <button
                 type="button"
                 [disabled]="i > adventure().unlocked"
+                [class.is-complete]="worldComplete(i)"
+                [class.is-locked]="i > adventure().unlocked"
                 [attr.aria-pressed]="puzzle().levelIndex === i"
                 [attr.aria-current]="puzzle().levelIndex === i ? 'step' : null"
                 (click)="chooseLevel(i)"
@@ -57,6 +59,29 @@ import { WorldScene } from './core/world/world-scene';
           <p class="adventure-progress" data-testid="adventure-progress">
             World {{ puzzle().levelIndex + 1 }} of {{ levels.length }}
           </p>
+          <ol class="adventure-track" aria-label="Adventure progress">
+            @for (item of levels; track item.id; let i = $index) {
+              <li
+                [class.is-complete]="worldComplete(i)"
+                [class.is-current]="puzzle().levelIndex === i"
+                [class.is-locked]="i > adventure().unlocked"
+                [attr.aria-current]="puzzle().levelIndex === i ? 'step' : null"
+                [attr.aria-label]="
+                  item.title +
+                  ' — ' +
+                  (worldComplete(i)
+                    ? 'completed'
+                    : puzzle().levelIndex === i
+                      ? 'current'
+                      : i > adventure().unlocked
+                        ? 'locked'
+                        : 'unlocked')
+                "
+              >
+                {{ i + 1 }}
+              </li>
+            }
+          </ol>
           @for (lvl of [level()]; track lvl.id) {
             <div class="level-heading">
               <p class="eyebrow">LEVEL {{ lvl.number }}</p>
@@ -106,6 +131,7 @@ import { WorldScene } from './core/world/world-scene';
           <h3 id="puzzle-title">{{ puzzleTitle() }}</h3>
           @if (level().clue) {
             <p
+              class="clue-card"
               [attr.data-testid]="
                 level().setting === 'gateway'
                   ? 'constellation-clue'
@@ -122,6 +148,7 @@ import { WorldScene } from './core/world/world-scene';
           @if (puzzle().phase !== 'playing') {
             <button
               type="button"
+              class="hud-primary"
               (click)="act('start'); puzzleControls.focus()"
             >
               {{
@@ -130,7 +157,11 @@ import { WorldScene } from './core/world/world-scene';
             </button>
           }
           @if (puzzle().phase === 'complete' && canContinue()) {
-            <button type="button" (click)="nextLevel(); puzzleControls.focus()">
+            <button
+              type="button"
+              class="hud-next"
+              (click)="nextLevel(); puzzleControls.focus()"
+            >
               Next level
             </button>
           }
@@ -139,7 +170,11 @@ import { WorldScene } from './core/world/world-scene';
             puzzle().phase === 'complete' &&
             !canContinue()
           ) {
-            <div role="status" data-testid="adventure-complete">
+            <div
+              class="completion-card"
+              role="status"
+              data-testid="adventure-complete"
+            >
               <h4>Adventure complete!</h4>
               <p>
                 You restored all four worlds and opened the Celestial Gateway.
@@ -147,6 +182,7 @@ import { WorldScene } from './core/world/world-scene';
             </div>
             <button
               type="button"
+              class="hud-primary"
               (click)="replayAdventure(); puzzleControls.focus()"
             >
               Replay adventure
@@ -169,19 +205,39 @@ import { WorldScene } from './core/world/world-scene';
             </button>
             <button
               type="button"
+              class="hud-primary"
               (click)="act('interact')"
               [disabled]="puzzle().phase !== 'playing'"
             >
               {{ interactionLabel() }}
             </button>
-            <button type="button" (click)="act('reset')">Reset puzzle</button>
+            <button type="button" class="hud-quiet" (click)="act('reset')">
+              Reset puzzle
+            </button>
           </div>
         </div>
         <div class="puzzle-details">
           <p data-testid="level-phase">Level: {{ puzzle().phase }}</p>
-          <p data-testid="puzzle-position">Location: {{ location() }}</p>
+          <p class="stat-location" data-testid="puzzle-position">
+            Location: {{ location() }}
+          </p>
           <p data-testid="puzzle-progress">{{ progressText() }}</p>
-          <p data-testid="portal-status">
+          <div
+            class="progress-meter"
+            role="progressbar"
+            aria-label="Puzzle progress"
+            aria-valuemin="0"
+            [attr.aria-valuemax]="islands().length"
+            [attr.aria-valuenow]="puzzle().activated.length"
+            [attr.aria-valuetext]="progressText()"
+          >
+            <div class="progress-fill" [style.width.%]="progressPct()"></div>
+          </div>
+          <p
+            class="portal-status"
+            [class.is-open]="portalOpen()"
+            data-testid="portal-status"
+          >
             Exit portal:
             {{ portalOpen() ? 'Open' : 'Locked' }}
           </p>
@@ -235,6 +291,13 @@ export class WorldPreviewComponent implements AfterViewInit {
     const count = this.puzzle().activated.length;
     return label + ': ' + count + ' / ' + this.islands().length;
   });
+  protected readonly progressPct = computed(() => {
+    const total = this.islands().length;
+    if (total === 0) {
+      return 0;
+    }
+    return Math.round((this.puzzle().activated.length / total) * 100);
+  });
   protected readonly interactionLabel = computed(() => {
     if (this.puzzle().position === 'exit') {
       return 'Enter portal';
@@ -256,6 +319,9 @@ export class WorldPreviewComponent implements AfterViewInit {
   protected readonly canContinue = computed(
     () => this.puzzle().levelIndex + 1 <= this.adventure().unlocked,
   );
+  protected worldComplete(index: number): boolean {
+    return index < this.adventure().unlocked || this.adventure().completed;
+  }
   protected readonly portalOpen = computed(() =>
     allCrystalsActive(this.puzzle()),
   );
